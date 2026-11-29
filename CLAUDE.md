@@ -183,3 +183,10 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   Real charges only with the owner's explicit approval; on staging use the test terminal.
 - Google sign-in (`lib/google.ts`, `app/api/auth/google`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; redirect URI
   `{SITE_URL}/api/auth/google/callback`. Logs in by verified e-mail – imported legacy customers get in without a password.
+
+## 14. Mail, shipping, order updates (2026-11-29)
+
+- Mail: Brevo (`MAIL_PROVIDER=brevo`, `MAIL_API_KEY`, `MAIL_FROM="גרינטק <sales@greentec.co.il>"`), domain authenticated (brevo-code, brevo1/2._domainkey, DMARC p=none). On staging (`STAGING=1`) `lib/mail.ts` sends only to `@greentec.co.il` (+ `MAIL_STAGING_ALLOW`) because staging holds real customers.
+- Order e-mails (`lib/orderMail.ts`): confirmation on first payment (`completeOrder`), status change when the status has "שליחת הודעה", tracking link when `trackingCode` is set/changed, admin note with "לשלוח ללקוח". Personal area shows the tracking link and the status message.
+- Shipping (`lib/shipping.ts`): methods per country (checkout country select, default IL); fixed price, or weight tiers when the method has no price (legacy "משקלים", seeded by `syncShippingWeights()`); "חינם מעל" only when > 0.
+- Railway limits: web 1 vCPU / 2 GB, Postgres 1 vCPU / 1 GB (owner budget: never above ~$120/month, site must never go down → no hard billing limit).
