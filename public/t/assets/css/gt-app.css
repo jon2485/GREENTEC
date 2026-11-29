@@ -461,3 +461,5 @@ a.gt-ann-item::after { content: "‹"; color: #cadb2d; font-weight: 700; margin-
 
 /* checkout: shipping method info from the admin (legacy HTML) */
 .gt-ship-info{margin-top:4px;line-height:1.5}.gt-ship-info p{margin:0 0 2px}.gt-ship-info .fa{display:none}
+/* account: the status message from the admin (legacy HTML) */
+.gt-status-msg{background:#f6f8e6;border-radius:10px;padding:12px 16px;margin:12px 0}.gt-status-msg p{margin:0 0 4px}

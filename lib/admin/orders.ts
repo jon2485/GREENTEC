@@ -1,3 +1,4 @@
+import { mailStatusChange, mailTracking } from '../orderMail';
 // Orders (A01–A04), users (A37–A40), reports (A41–A48).
 import { israelDay } from '../tz';
 import { db } from '@/lib/db';
@@ -47,7 +48,11 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
 export async function bulkStatus(f: FormData) {
   const sel = f.getAll('sel').map(Number); if (!sel.length) return { status: 'error', message: 'לא סומנו הזמנות' };
   const us = str(f.get('userStatusId')), ps = str(f.get('paymentStatus'));
-  if (us) await db.order.updateMany({ where: { id: { in: sel } }, data: { userStatusId: +us } });
+  if (us) {
+    const changed = await db.order.findMany({ where: { id: { in: sel }, NOT: { userStatusId: +us } }, select: { id: true } });
+    await db.order.updateMany({ where: { id: { in: sel } }, data: { userStatusId: +us } });
+    for (const c of changed) await mailStatusChange(c.id, +us);
+  }
   if (ps) for (const id of sel) await setPayment(id, ps);
   return { status: 'success', message: `עודכנו ${sel.length} הזמנות`, reload: true };
 }
@@ -73,19 +78,25 @@ export async function orderView(id: number) {
     <template data-tpl="items">${itemRow({ id: '', productId: '', name: '', sku: '', mode: '', quantity: 1, origPrice: 0, price: 0, exists: true })}</template>
     <div class="d-flex gap-2 flex-wrap align-items-start"><button type="button" class="btn btn-sm btn-light" data-add-row="items">+ שורה חופשית</button><div style="min-width:320px" data-picker data-picker-single="additem"><input type="hidden" name="addProducts" value=""><div class="adm-chips"></div><input type="search" class="form-control form-control-sm" placeholder="+ הוספת מוצר (חיפוש)..." data-picker-q><div class="adm-picker-res list-group"></div></div></div>
     <div class="mt-3">${fBool('recalc', 'לחשב מחדש את סה״כ ההזמנה', false)}</div><div class="small text-muted">סכום שורות: ${shekel(sub)} · משלוח: ${shekel(o.shippingPrice)} · הנחה: ${shekel(o.discount)} · <b>סה״כ: ${shekel(o.total)}</b></div><div class="adm-savebar"><button class="btn btn-primary">שמירת שורות</button></div></form>`);
-  const memos = card('הערות', `<form data-ajax action="${AJ('orders', 'add_memo', id)}"><select class="form-select form-select-sm mb-2" data-memo-tpl><option value="">— תבנית —</option>${templates.map((t) => `<option value="${esc(t.template)}">${esc(t.name)}</option>`).join('')}</select>${fArea('text', 'הערה חדשה', '', 3)}<button class="btn btn-sm btn-primary">הוספת הערה</button></form><hr>${o.memos.map((m) => `<div class="adm-memo"><div class="small text-muted">${dt(m.createdAt)}</div><div>${esc(m.text).replace(/\n/g, '<br>')}</div></div>`).join('') || '<p class="text-muted small">אין הערות</p>'}`);
+  const memos = card('הערות', `<form data-ajax action="${AJ('orders', 'add_memo', id)}"><select class="form-select form-select-sm mb-2" data-memo-tpl><option value="">— תבנית —</option>${templates.map((t) => `<option value="${esc(t.template)}">${esc(t.name)}</option>`).join('')}</select>${fArea('text', 'הערה חדשה', '', 3)}<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="notify" value="1" id="memoNotify"><label class="form-check-label small" for="memoNotify">לשלוח את ההערה ללקוח במייל</label></div><button class="btn btn-sm btn-primary">הוספת הערה</button></form><hr>${o.memos.map((m) => `<div class="adm-memo"><div class="small text-muted">${dt(m.createdAt)}</div><div>${esc(m.text).replace(/\n/g, '<br>')}</div></div>`).join('') || '<p class="text-muted small">אין הערות</p>'}`);
   const track = card('נתוני מעקב', kv([['עמוד נחיתה', `<span dir="ltr">${esc(o.landingPage)}</span>`], ['אתר מפנה', `<span dir="ltr">${esc(o.referrer)}</span>`], ['IP', esc(o.ip)], ['דפדפן', `<span class="small">${esc(o.userAgent)}</span>`], ['הרשאות הורדה', String(o.grants.length)]]));
   const tools = btn(A('orders', 'manage'), 'חזרה', 'btn-light') + btn(A('orders', 'customer_view', { id }), 'צפייה כלקוח', 'btn-light-primary') + (o.deleted ? actBtn(AJ('orders', 'restore', id), 'שחזור', '', 'btn-light-primary') : actBtn(AJ('orders', 'delete', id), 'מחיקה', 'להעביר את ההזמנה להזמנות שנמחקו?'));
   return `<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2"><h2 class="h4 m-0">הזמנה #${o.id} ${badge(payLabel(o.paymentStatus), payColor[o.paymentStatus])}</h2><div class="d-flex gap-2">${tools}</div></div><div class="row"><div class="col-lg-6">${left}</div><div class="col-lg-6">${right}</div></div>${lines}<div class="row"><div class="col-lg-6">${memos}</div><div class="col-lg-6">${track}</div></div>`;
 }
 export async function orderSavePayment(id: number, f: FormData) {
+  const before = await db.order.findUnique({ where: { id }, select: { userStatusId: true } });
+  const newStatus = str(f.get('userStatusId')) ? +str(f.get('userStatusId')) : null;
   await db.order.update({ where: { id }, data: { userStatusId: str(f.get('userStatusId')) ? +str(f.get('userStatusId')) : null, paymentMethod: +str(f.get('paymentMethod')) || 5, reference: str(f.get('reference')) } });
   await setPayment(id, str(f.get('paymentStatus')));
-  return { status: 'success', message: 'ההזמנה עודכנה', reload: true };
+  const mailed = newStatus && newStatus !== before?.userStatusId ? await mailStatusChange(id, newStatus) : false;
+  return { status: 'success', message: 'ההזמנה עודכנה' + (mailed ? ' · נשלח מייל ללקוח' : ''), reload: true };
 }
 export async function orderSaveCustomer(id: number, f: FormData) {
   const data: any = {}; for (const k of ['firstName', 'lastName', 'email', 'phone', 'address', 'city', 'zip', 'country', 'trackingCode']) data[k] = str(f.get(k));
-  await db.order.update({ where: { id }, data }); return { status: 'success', message: 'הפרטים נשמרו' };
+  const before = await db.order.findUnique({ where: { id }, select: { trackingCode: true } });
+  await db.order.update({ where: { id }, data });
+  const mailed = data.trackingCode && data.trackingCode !== (before?.trackingCode || '') ? await mailTracking(id) : false;
+  return { status: 'success', message: 'הפרטים נשמרו' + (mailed ? ' · קישור המעקב נשלח ללקוח במייל' : '') };
 }
 export async function orderSaveItems(id: number, f: FormData) {
   const g = (k: string) => f.getAll(k).map(String);

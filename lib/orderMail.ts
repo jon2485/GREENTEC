@@ -1,0 +1,78 @@
+// Customer e-mails about an order: confirmation after payment, a status change (statuses with "שליחת הודעה"),
+// the tracking link, and an admin note marked "לשלוח ללקוח". Sent from MAIL_FROM through lib/mail.ts.
+// They never throw: a mail problem must not break a payment or an admin save.
+import { db } from './db';
+import { sendMail } from './mail';
+import { money } from './format';
+import { SITE } from './seo';
+
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+const num = (o: { orderNumber?: string | null; id: number }) => o.orderNumber || String(o.id);
+const orderLink = (id: number) => `${SITE}/account?tab=orders&order=${id}`;
+const button = (href: string, text: string) => `<p style="margin:22px 0"><a href="${esc(href)}" style="display:inline-block;background:#cadb2d;color:#2a2b2c;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">${esc(text)}</a></p>`;
+const wrap = (title: string, body: string) => `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#2a2b2c;max-width:600px;margin:auto">
+<h2 style="font-size:20px;margin:0 0 12px">${esc(title)}</h2>${body}
+<hr style="border:none;border-top:1px solid #ddd;margin:24px 0 12px"><p style="font-size:13px;color:#666">גרינטק – מוזיקה ותוכן יהודי · ${esc(SITE.replace(/^https?:\/\//, ''))}<br>שירות לקוחות: 050-8-666-800 · א׳–ה׳ 10:00–16:00</p></div>`;
+
+async function load(orderId: number) {
+  return db.order.findUnique({ where: { id: orderId }, include: { items: true, user: { select: { email: true } } } });
+}
+const recipient = (o: NonNullable<Awaited<ReturnType<typeof load>>>) => (o.email || o.user?.email || '').trim();
+const hello = (o: { firstName?: string | null }) => `<p>שלום${o.firstName ? ' ' + esc(o.firstName) : ''},</p>`;
+
+/** Is this a link (to show as a button) or just a tracking number? */
+export function trackingHref(code: string) {
+  const c = String(code || '').trim();
+  if (!c) return '';
+  if (/^https?:\/\//i.test(c)) return c;
+  return `https://mypost.israelpost.co.il/itemtrace?itemcode=${encodeURIComponent(c)}`;
+}
+
+async function send(o: NonNullable<Awaited<ReturnType<typeof load>>>, subject: string, title: string, body: string) {
+  const to = recipient(o); if (!to || o.isTest && process.env.STAGING !== '1') return false;
+  return sendMail(to, subject, wrap(title, body), '').catch(() => false);
+}
+
+export async function mailOrderConfirmation(orderId: number) {
+  try {
+    const o = await load(orderId); if (!o) return false;
+    const digital = o.items.some((i) => i.mode === 'digital' || i.mode === 'both');
+    const shipped = o.items.some((i) => i.mode !== 'digital');
+    const rows = o.items.map((i) => `<tr><td style="padding:6px 0">${esc(i.name)}${i.quantity > 1 ? ` × ${i.quantity}` : ''}</td><td style="padding:6px 0;text-align:left;white-space:nowrap">${money(Number(i.price) * i.quantity)}</td></tr>`).join('');
+    const body = `${hello(o)}<p>תודה על הרכישה! קיבלנו את התשלום להזמנה מספר <b dir="ltr">${esc(num(o))}</b>.</p>
+<table style="width:100%;border-collapse:collapse;font-size:15px">${rows}
+${shipped ? `<tr><td style="padding:6px 0;border-top:1px solid #eee">משלוח</td><td style="padding:6px 0;border-top:1px solid #eee;text-align:left">${Number(o.shippingPrice) ? money(o.shippingPrice) : 'חינם'}</td></tr>` : ''}
+${Number(o.discount) ? `<tr><td style="padding:6px 0">הנחה</td><td style="padding:6px 0;text-align:left">-${money(o.discount)}</td></tr>` : ''}
+<tr><td style="padding:8px 0;border-top:2px solid #2a2b2c"><b>סה״כ</b></td><td style="padding:8px 0;border-top:2px solid #2a2b2c;text-align:left"><b>${money(o.total)}</b></td></tr></table>
+${digital ? '<p>ההורדות שלך כבר זמינות באזור האישי, תחת "ההזמנות שלי".</p>' : ''}${shipped ? '<p>נעדכן אותך במייל כשהחבילה תצא אליך, יחד עם קישור למעקב.</p>' : ''}
+${button(orderLink(o.id), digital ? 'להורדות ולפרטי ההזמנה' : 'לפרטי ההזמנה')}`;
+    return await send(o, `אישור הזמנה ${num(o)} – גרינטק`, 'תודה על ההזמנה!', body);
+  } catch { return false; }
+}
+
+export async function mailStatusChange(orderId: number, statusId: number) {
+  try {
+    const [o, st] = await Promise.all([load(orderId), db.orderStatus.findUnique({ where: { id: statusId } })]);
+    if (!o || !st || !st.sendMessage) return false;
+    const track = trackingHref(o.trackingCode || '');
+    const body = `${hello(o)}<p>הסטטוס של הזמנה מספר <b dir="ltr">${esc(num(o))}</b> עודכן: <b>${esc(st.title)}</b></p>${st.message || ''}${track ? button(track, 'למעקב אחר החבילה') : ''}${button(orderLink(o.id), 'לפרטי ההזמנה')}`;
+    return await send(o, st.mailTitle || `${st.title} – הזמנה ${num(o)}`, st.title, body);
+  } catch { return false; }
+}
+
+export async function mailTracking(orderId: number) {
+  try {
+    const o = await load(orderId); if (!o || !o.trackingCode) return false;
+    const code = o.trackingCode.trim();
+    const body = `${hello(o)}<p>החבילה של הזמנה מספר <b dir="ltr">${esc(num(o))}</b> נשלחה אליך.</p>${/^https?:\/\//i.test(code) ? '' : `<p>מספר מעקב: <b dir="ltr">${esc(code)}</b></p>`}${button(trackingHref(code), 'למעקב אחר החבילה')}<p style="font-size:14px">אפשר לראות את קישור המעקב בכל עת באזור האישי, תחת "ההזמנות שלי".</p>`;
+    return await send(o, `החבילה שלך נשלחה – הזמנה ${num(o)}`, 'החבילה שלך בדרך!', body);
+  } catch { return false; }
+}
+
+export async function mailMemo(orderId: number, text: string) {
+  try {
+    const o = await load(orderId); if (!o) return false;
+    const body = `${hello(o)}<p>עדכון להזמנה מספר <b dir="ltr">${esc(num(o))}</b>:</p><p>${esc(text).replace(/\n/g, '<br>')}</p>${button(orderLink(o.id), 'לפרטי ההזמנה')}`;
+    return await send(o, `עדכון להזמנה ${num(o)} – גרינטק`, 'עדכון להזמנה שלך', body);
+  } catch { return false; }
+}

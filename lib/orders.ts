@@ -1,3 +1,4 @@
+import { mailOrderConfirmation } from './orderMail';
 import { db } from './db';
 // Marks an order paid and grants download rights for every digital line (digital / both).
 export async function completeOrder(orderId: number, reference = '') {
@@ -9,6 +10,7 @@ export async function completeOrder(orderId: number, reference = '') {
   if (o.couponCode) await db.coupon.update({ where: { code: o.couponCode }, data: { used: { increment: 1 } } }).catch(() => {});
   await grantForOrder(o.id);
   for (const i of o.items) if (i.productId && i.mode !== 'digital' && i.mode !== 'link') await db.$executeRaw`UPDATE "Product" SET "quantity" = GREATEST("quantity" - ${i.quantity}, 0) WHERE "id" = ${i.productId} AND "quantity" IS NOT NULL`;
+  await mailOrderConfirmation(o.id); // first payment only (never on a repeated callback)
   return o;
 }
 export async function grantForOrder(orderId: number) {
