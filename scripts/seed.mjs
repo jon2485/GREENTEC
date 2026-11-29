@@ -37,6 +37,7 @@ async function main() {
     await syncReleaseYear();
     await syncGaEvents();
     await syncVendorUsers();
+    await syncShippingWeights();
     await trashDeadProducts();
     return;
   }
@@ -116,7 +117,7 @@ async function main() {
   }
   await ensureAdmin();
   await syncLegacyCatalog();
-  await syncHiddenProducts(); await syncHomeFlags(); await syncSupplierLinks(); await syncNames(); await syncVariants(); await syncPrices(); await syncPrices2(); await restorePrices3(); await syncStockLive(); await syncReleaseYear(); await syncGaEvents(); await syncVendorUsers(); await trashDeadProducts();
+  await syncHiddenProducts(); await syncHomeFlags(); await syncSupplierLinks(); await syncNames(); await syncVariants(); await syncPrices(); await syncPrices2(); await restorePrices3(); await syncStockLive(); await syncReleaseYear(); await syncGaEvents(); await syncVendorUsers(); await syncShippingWeights(); await trashDeadProducts();
   console.log('[seed] done:', products.length, 'products');
 }
 
@@ -364,6 +365,18 @@ async function syncGaEvents() {
 // "משתמש ספק": Product.vendorUserId came from the legacy export as a LEGACY user id. Keep that id in vendorLegacyId and
 // point vendorUserId at the imported user (User.legacyId). Runs on every start, so products are linked as soon as
 // the users are imported (admin → ייבוא נתונים מהמערכת הישנה).
+// Legacy shipping "משקלים" tab (admin → משלוחים → משקלים), copied 2026-11-29. Only filled while a method still has none,
+// so later edits in the new admin are kept. A method without a fixed price is priced by these tiers (lib/shipping.ts).
+const LEGACY_SHIPPING_WEIGHTS = {
+  1: [{ from: 0, upTo: 0.05, price: 12 }, { from: 0.05, upTo: 0.2, price: 14 }, { from: 0.2, upTo: 0.5, price: 15 }, { from: 0.5, upTo: 2, price: 20 }],
+  2: [{ from: 0, upTo: 0.1, price: 60 }, { from: 0.1, upTo: 0.5, price: 80 }, { from: 0.5, upTo: 1, price: 120 }, { from: 1, upTo: 2, price: 180 }, { from: 2, upTo: 4, price: 250 }],
+};
+async function syncShippingWeights() {
+  for (const [id, tiers] of Object.entries(LEGACY_SHIPPING_WEIGHTS)) {
+    await db.shippingMethod.updateMany({ where: { id: Number(id), weights: '[]' }, data: { weights: JSON.stringify(tiers) } }).catch(() => {});
+  }
+}
+
 async function syncVendorUsers() {
   const FLAG = 'vendor_legacy_v1';
   if (!(await db.setting.findUnique({ where: { key: FLAG } }))) {

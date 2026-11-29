@@ -3,8 +3,9 @@ import { getCart, type CartLine } from './cart';
 import { priceOptions } from './format';
 import { parseVariants, resolveChoice } from './variants';
 import { availFor, stockMsg } from './stock';
+import { ISRAEL, offeredIn, methodPrice } from './shipping';
 
-export async function cartView(lines?: CartLine[], couponCode?: string, shippingId?: number) {
+export async function cartView(lines?: CartLine[], couponCode?: string, shippingId?: number, country: string = ISRAEL) {
   lines = lines ?? (await getCart());
   const ids = [...new Set(lines.map((l) => l.id))];
   const prods = ids.length ? await db.product.findMany({ where: { id: { in: ids }, status: 1 } }) : [];
@@ -21,10 +22,13 @@ export async function cartView(lines?: CartLine[], couponCode?: string, shipping
   }).filter(Boolean) as any[];
   const subtotal = items.reduce((a, i) => a + i.total, 0);
   const needsShipping = items.some((i) => i.mode !== 'digital');
-  const methods = await db.shippingMethod.findMany({ where: { active: true }, orderBy: { sort: 'asc' } });
-  const method = needsShipping ? methods.find((m) => m.id === shippingId) || methods[0] : null;
+  country = (country || ISRAEL).toUpperCase();
+  const weight = items.filter((i) => i.mode !== 'digital').reduce((a, i) => a + (Number(i.product.weight) || 0) * i.qty, 0);
+  const methods = (await db.shippingMethod.findMany({ where: { active: true }, orderBy: { sort: 'asc' } }))
+    .filter((m) => offeredIn(m, country)).map((m) => ({ ...m, quote: methodPrice(m, subtotal, weight) }));
+  const method = needsShipping ? methods.find((m) => m.id === shippingId) || methods[0] || null : null;
   let shipping = 0;
-  if (method) shipping = method.freeFrom != null && subtotal >= Number(method.freeFrom) ? 0 : Number(method.price);
+  if (method) shipping = method.quote.price;
   let discount = 0; let coupon: any = null; let couponError = '';
   if (couponCode) {
     coupon = await db.coupon.findUnique({ where: { code: couponCode.trim() } });
@@ -35,5 +39,5 @@ export async function cartView(lines?: CartLine[], couponCode?: string, shipping
     else if (coupon.kind === 'free_shipping') { discount = shipping; }
   }
   const total = Math.max(0, subtotal + shipping - discount);
-  return { items, stockProblem: items.some((i: any) => i.stockProblem), subtotal, shipping, discount, total, needsShipping, methods, method, coupon, couponError, count: items.reduce((a, i) => a + i.qty, 0) };
+  return { items, stockProblem: items.some((i: any) => i.stockProblem), subtotal, shipping, discount, total, needsShipping, methods, method, country, weight, noMethod: needsShipping && !method, coupon, couponError, count: items.reduce((a, i) => a + i.qty, 0) };
 }
