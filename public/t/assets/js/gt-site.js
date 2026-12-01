@@ -119,6 +119,41 @@
       nx.classList.add('on');
     }, 4500);
   })();
+
+  // ----- album sample player (lib/pages.ts samplePlayer) -----
+  (function () {
+    var fmt = function (t) { if (!isFinite(t) || t < 0) return '--:--'; t = Math.floor(t); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); };
+    var frac = function (el, ev) { var r = el.getBoundingClientRect(); var x = (ev.touches ? ev.touches[0].clientX : ev.clientX); return Math.min(1, Math.max(0, (r.right - x) / r.width)); }; // RTL: fills from the right
+    document.querySelectorAll('[data-gt-player]').forEach(function (box) {
+      var a = box.querySelector('audio'), play = box.querySelector('[data-play]'), seek = box.querySelector('[data-seek]'), bar = box.querySelector('.player-play-bar'),
+        buf = box.querySelector('.player-buffer'), cur = box.querySelector('[data-cur]'), dur = box.querySelector('[data-dur]'), mute = box.querySelector('[data-mute]'),
+        vol = box.querySelector('[data-vol]'), volv = box.querySelector('.player-volume-value');
+      if (!a) return;
+      a.volume = 0.8;
+      var draw = function () { var p = a.duration ? a.currentTime / a.duration : 0; bar.style.width = (p * 100) + '%'; seek.setAttribute('aria-valuenow', Math.round(p * 100)); cur.textContent = fmt(a.currentTime); };
+      play.addEventListener('click', function () {
+        if (a.paused) { document.querySelectorAll('[data-gt-player] audio').forEach(function (o) { if (o !== a) o.pause(); }); box.classList.add('is-loading'); a.play().catch(function () { box.classList.remove('is-loading'); box.classList.add('has-error'); }); }
+        else a.pause();
+      });
+      a.addEventListener('playing', function () { box.classList.remove('is-loading', 'has-error'); box.classList.add('is-playing'); play.setAttribute('aria-label', 'השהיה'); });
+      a.addEventListener('pause', function () { box.classList.remove('is-playing', 'is-loading'); play.setAttribute('aria-label', 'השמעה'); });
+      a.addEventListener('ended', function () { a.currentTime = 0; draw(); });
+      a.addEventListener('loadedmetadata', function () { dur.textContent = fmt(a.duration); });
+      a.addEventListener('durationchange', function () { dur.textContent = fmt(a.duration); });
+      a.addEventListener('timeupdate', draw);
+      a.addEventListener('progress', function () { try { if (a.duration && a.buffered.length) buf.style.width = (a.buffered.end(a.buffered.length - 1) / a.duration * 100) + '%'; } catch (e) {} });
+      a.addEventListener('error', function () { box.classList.remove('is-loading', 'is-playing'); box.classList.add('has-error'); box.querySelector('.player-title').textContent = 'הטעימה לא זמינה כרגע'; });
+      var dragging = false, to = function (ev) { if (!a.duration) return; a.currentTime = frac(seek, ev) * a.duration; draw(); };
+      seek.addEventListener('pointerdown', function (ev) { dragging = true; seek.setPointerCapture && seek.setPointerCapture(ev.pointerId); if (!a.duration) { a.preload = 'metadata'; a.load(); } to(ev); });
+      seek.addEventListener('pointermove', function (ev) { if (dragging) to(ev); });
+      seek.addEventListener('pointerup', function () { dragging = false; });
+      seek.addEventListener('keydown', function (ev) { if (!a.duration) return; if (ev.key === 'ArrowLeft') { a.currentTime = Math.min(a.duration, a.currentTime + 5); ev.preventDefault(); } if (ev.key === 'ArrowRight') { a.currentTime = Math.max(0, a.currentTime - 5); ev.preventDefault(); } if (ev.key === ' ' || ev.key === 'Enter') { play.click(); ev.preventDefault(); } });
+      var setVol = function (v) { a.volume = v; a.muted = v === 0; volv.style.width = (v * 100) + '%'; box.classList.toggle('is-muted', a.muted); };
+      vol.addEventListener('pointerdown', function (ev) { setVol(frac(vol, ev)); });
+      vol.addEventListener('keydown', function (ev) { if (ev.key === 'ArrowLeft') setVol(Math.min(1, a.volume + 0.1)); if (ev.key === 'ArrowRight') setVol(Math.max(0, a.volume - 0.1)); });
+      mute.addEventListener('click', function () { a.muted = !a.muted; box.classList.toggle('is-muted', a.muted); volv.style.width = (a.muted ? 0 : a.volume * 100) + '%'; mute.setAttribute('aria-label', a.muted ? 'ביטול השתקה' : 'השתקה'); });
+    });
+  })();
 })();
 
 // account → orders: "הורדת כל הקבצים" of a bundle – one signed download after another

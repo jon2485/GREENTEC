@@ -93,7 +93,7 @@ export function productPage(o: { p: any; crumbs: Crumb[]; kicker: string; catNam
   return `<section class="shop-page pp"><div class="shop-hero"><div class="container"><span class="shop-kicker">${esc(o.kicker)}</span><p class="shop-title">${esc(o.catName)}</p>${crumbsHtml(o.crumbs)}</div></div>
 <div class="container pp-wrap"><div class="pp-top"><div class="pp-gallery"><div class="pp-main" id="ppMain">${p.id >= 8700 ? '<span class="shop-badge">חדש</span>' : ''}<img src="${esc(p.mainImage || '/t/assets/images/logo.png')}" alt="${esc(p.name)}" id="ppImg" fetchpriority="high" decoding="async"></div>
 ${p.images.length > 1 ? `<div class="qv-thumbs pp-thumbs">${p.images.map((im: any, i: number) => `<button type="button" class="${i ? '' : 'active'}" data-src="${esc(im.url)}" aria-label="תמונה ${i + 1}"><img src="${esc(thumb(im.url))}" alt="${esc(p.name)} – תמונה ${i + 1}" loading="lazy"></button>`).join('')}</div>` : ''}
-${p.sampleFile ? `<audio class="pp-sample" controls preload="none" src="${esc(p.sampleFile)}"></audio>` : ''}</div>
+${p.sampleFile ? samplePlayer(p.sampleFile, p.name) : ''}</div>
 <div class="pp-info"><h1 class="pp-title">${esc(p.name)}</h1>
 ${o.suppliers.length ? `<div class="pp-by">${o.suppliers.map((s) => `<a href="${s.url}">${esc(s.name)} <span>(${s.count} מוצרים)</span></a>`).join('')}</div>` : ''}
 <p class="pp-price">${(() => { const base = opts.filter((x) => x.key !== 'link'); const op = base.length ? oldPrice(p, Math.min(...base.map((x) => x.price))) : null; return `<del id="ppOld" data-old="${p.newPrice != null && p.price != null ? Number(p.price) : ''}"${op ? '' : ' hidden'}>${op ? money(op) : ''}</del> `; })()}<span id="ppPrice">${opts.length > 1 ? (() => { const v = opts.map((x) => x.price); const lo = Math.min(...v), hi = Math.max(...v); return lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`; })() : opts[0] ? money(opts[0].price) : ''}</span> <small id="ppPriceNote">${esc(opts.length === 1 && opts[0].key !== 'physical' ? opts[0].label : '')}</small></p>
@@ -155,4 +155,20 @@ export const ppScript = `{
 
 export function contentPage(o: { title: string; html: string; crumbs: Crumb[]; kicker?: string }) {
   return `<section class="shop-page"><div class="shop-hero"><div class="container"><span class="shop-kicker">${esc(o.kicker || 'גרינטק')}</span><h1 class="shop-title">${esc(o.title)}</h1>${crumbsHtml(o.crumbs)}</div></div><div class="container py-5 gt-content">${o.html}</div></section>`;
+}
+
+/** Album sample player in the template's "custom-audio-player" look (dark panel, green accents) – gt-site.js drives it. */
+export function samplePlayer(src: string, title: string) {
+  const playIco = '<svg class="ico-play" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+  const pauseIco = '<svg class="ico-pause" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="6.5" y="5" width="4" height="14" rx="1.2"/><rect fill="currentColor" x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
+  const volIco = '<svg class="ico-vol" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9.5v5a1 1 0 0 0 1 1h3l4.3 3.6A1 1 0 0 0 14 18.3V5.7a1 1 0 0 0-1.7-.8L8 8.5H5a1 1 0 0 0-1 1z"/><path class="wave" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M16.5 9a4 4 0 0 1 0 6M18.8 6.8a7 7 0 0 1 0 10.4"/><path class="mute" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
+  return `<div class="custom-audio-player gt-player" data-gt-player>
+<div class="player-wrapper">
+<div class="player-header"><span class="player-title">טעימה מהאלבום</span><span class="player-time" dir="ltr"><span data-cur>0:00</span> / <span data-dur>--:--</span></span></div>
+<div class="player-controls-row">
+<div class="player-controls"><button type="button" class="player-btn" data-play aria-label="השמעת טעימה מ${esc(title)}">${playIco}${pauseIco}</button></div>
+<div class="player-progress" data-seek role="slider" tabindex="0" aria-label="מיקום בהשמעה" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="player-buffer"></div><div class="player-play-bar"></div></div>
+<div class="player-volume-wrapper"><button type="button" class="volume-btn" data-mute aria-label="השתקה">${volIco}</button><div class="player-volume-bar" data-vol role="slider" tabindex="0" aria-label="עוצמת שמע"><div class="player-volume-value"></div></div></div>
+</div></div>
+<audio preload="none" src="${esc(src)}"></audio></div>`;
 }
