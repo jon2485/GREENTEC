@@ -45,6 +45,24 @@ export async function GET(req: Request) {
     const o = await db.order.create({ data: { userId: user.id, email: user.email, firstName: user.name || '', paymentStatus: 'pending', total: 1, isTest: true, items: { create: [{ productId: p.id, name: p.name, mode: 'digital', quantity: 1, origPrice: 1, price: 1 }] } } });
     return json(req, { order: o.id, product: p.id });
   }
+  if (what === 'ppdiag') { // PayPlus key check: shapes only (never the values) + the gateway's answer per header style
+    const k = (process.env.PAYPLUS_API_KEY || ''), s = (process.env.PAYPLUS_SECRET_KEY || ''), pg = (process.env.PAYPLUS_PAGE_UID || '');
+    const shape = (v: string) => ({ len: v.length, trimmedLen: v.trim().length, uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()), quotes: /["'{}]/.test(v), spaces: /\s/.test(v.trim()) });
+    const base = process.env.PAYPLUS_ENV === 'production' ? 'https://restapi.payplus.co.il/api/v1.0/' : 'https://restapidev.payplus.co.il/api/v1.0/';
+    const body = JSON.stringify({ payment_page_uid: pg.trim(), charge_method: 1, amount: 1, currency_code: 'ILS', language_code: 'he', more_info: 'diag', customer: { customer_name: 'בדיקה', email: 'jon@greentec.co.il' }, items: [{ name: 'בדיקה', quantity: 1, price: 1, vat_type: 0 }] });
+    const variants: Record<string, Record<string, string>> = {
+      authJson: { Authorization: JSON.stringify({ api_key: k.trim(), secret_key: s.trim() }) },
+      dashHeaders: { 'api-key': k.trim(), 'secret-key': s.trim() },
+      underscoreHeaders: { api_key: k.trim(), secret_key: s.trim() },
+    };
+    const out: any = { env: process.env.PAYPLUS_ENV || '', base, key: shape(k), secret: shape(s), page: shape(pg), tries: {} };
+    for (const [name, h] of Object.entries(variants)) {
+      try { const r = await fetch(base + 'PaymentPages/generateLink', { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body, signal: AbortSignal.timeout(20000) }); const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch {}
+        out.tries[name] = { status: r.status, result: j?.results?.status, description: (j?.results?.description || j?.message || t).toString().slice(0, 160), gotLink: !!j?.data?.payment_page_link };
+      } catch (e) { out.tries[name] = { error: String(e).slice(0, 120) }; }
+    }
+    return json(req, out);
+  }
   if (what === 'summary') {
     const [users, legacyUsers, aliases, orders, byPay, items, grants, credits, carts, paidLines, maxOrder, modes, deleted, testMoved] = await Promise.all([
       db.user.count(), db.user.count({ where: { legacyId: { not: null } } }), db.legacyUserAlias.count(), db.order.count({ where: { legacy: true } }),
