@@ -54,8 +54,10 @@ export async function GET(req: Request) {
       authJson: { Authorization: JSON.stringify({ api_key: k.trim(), secret_key: s.trim() }) },
       dashHeaders: { 'api-key': k.trim(), 'secret-key': s.trim() },
       underscoreHeaders: { api_key: k.trim(), secret_key: s.trim() },
+      swapped: { Authorization: JSON.stringify({ api_key: s.trim(), secret_key: k.trim() }) },
     };
-    const out: any = { env: process.env.PAYPLUS_ENV || '', base, key: shape(k), secret: shape(s), page: shape(pg), tries: {} };
+    const h8 = (v: string) => require('crypto').createHash('sha256').update(v.trim()).digest('hex').slice(0, 8);
+    const out: any = { env: process.env.PAYPLUS_ENV || '', base, keyHash: h8(k), secretHash: h8(s), key: shape(k), secret: shape(s), page: shape(pg), tries: {} };
     for (const [name, h] of Object.entries(variants)) {
       try { const r = await fetch(base + 'PaymentPages/generateLink', { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body, signal: AbortSignal.timeout(20000) }); const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch {}
         out.tries[name] = { status: r.status, result: j?.results?.status, description: (j?.results?.description || j?.message || t).toString().slice(0, 160), gotLink: !!j?.data?.payment_page_link };
