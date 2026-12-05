@@ -1,3 +1,4 @@
+import { publicOrigin } from '@/lib/origin';
 // /admin/adminAjax/{Module}/{action}/{id} – every admin save goes through here (JSON: {status, message, redirect?, reload?}).
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
@@ -171,7 +172,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ p: stri
 
 export async function GET(req: Request, { params }: { params: Promise<{ p: string[] }> }) {
   const [mod = '', action = '', rawId = '0'] = (await params).p; const id = Number(rawId) || 0; const url = new URL(req.url);
-  if (mod === 'admin' && action === 'logout') { await clearSession(); return NextResponse.redirect(new URL('/admin', req.url)); }
+  if (mod === 'admin' && action === 'logout') { await clearSession(); return NextResponse.redirect(new URL('/admin', publicOrigin(req))); }
   const user = await requireAdmin();
   if (!user) return NextResponse.json(err('נדרשת התחברות'), { status: 401 });
   if (k(mod, action) === 'products/lookup') return NextResponse.json(await handle(mod, action, id, new FormData(), url, user));

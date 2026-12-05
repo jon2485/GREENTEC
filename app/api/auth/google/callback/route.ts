@@ -1,3 +1,4 @@
+import { publicOrigin } from '@/lib/origin';
 // Back from Google: check state, exchange the code, verify the ID token with Google, then log in by e-mail
 // (an existing customer – also one imported from the old site without a password – or a new account).
 import { NextResponse } from 'next/server';
@@ -6,7 +7,7 @@ import { db } from '@/lib/db';
 import { setSession } from '@/lib/auth';
 import { googleReady } from '@/lib/google';
 import { SITE } from '@/lib/seo';
-const fail = (req: Request) => NextResponse.redirect(new URL('/login?err=google', req.url), 303);
+const fail = (req: Request) => NextResponse.redirect(new URL('/login?err=google', publicOrigin(req)), 303);
 export async function GET(req: Request) {
   if (!googleReady()) return fail(req);
   const sp = new URL(req.url).searchParams; const jar = await cookies();
@@ -25,6 +26,6 @@ export async function GET(req: Request) {
     if (u && !u.active) return fail(req);
     if (!u) u = await db.user.create({ data: { email, name: String(i.name || '').slice(0, 120), type: 0, passwordHash: '' } });
     await setSession(u.id); await db.user.update({ where: { id: u.id }, data: { lastSeen: new Date() } });
-    return NextResponse.redirect(new URL(next && /^\/(?![\/\\])/.test(next) ? next : '/account', req.url), 303);
+    return NextResponse.redirect(new URL(next && /^\/(?![\/\\])/.test(next) ? next : '/account', publicOrigin(req)), 303);
   } catch (e) { console.error('google login', String(e).slice(0, 200)); return fail(req); }
 }

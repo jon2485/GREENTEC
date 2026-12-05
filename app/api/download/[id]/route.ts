@@ -1,3 +1,4 @@
+import { publicOrigin } from '@/lib/origin';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser, ADMIN_TYPES } from '@/lib/auth';
@@ -6,7 +7,7 @@ import { signedDownload, storageReady } from '@/lib/storage';
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const u = await currentUser(); const id = +(await params).id;
-  if (!u) return NextResponse.redirect(new URL(`/login?next=/account?tab=downloads`, req.url));
+  if (!u) return NextResponse.redirect(new URL(`/login?next=/account?tab=downloads`, publicOrigin(req)));
   const p = await db.product.findUnique({ where: { id } });
   if (!p || !p.digitalFile) return new NextResponse('הקובץ עדיין לא הועלה למערכת', { status: 404 });
   if (!ADMIN_TYPES.includes(u.type) && !(await canDownload(u.id, id))) return new NextResponse('אין הרשאת הורדה למוצר זה', { status: 403 });

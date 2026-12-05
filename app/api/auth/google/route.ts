@@ -1,10 +1,11 @@
+import { publicOrigin } from '@/lib/origin';
 // Start of "המשך עם Google": state + return address in a short-lived cookie, then to Google's consent screen.
 import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { googleReady } from '@/lib/google';
 import { SITE } from '@/lib/seo';
 export async function GET(req: Request) {
-  if (!googleReady()) return NextResponse.redirect(new URL('/login', req.url));
+  if (!googleReady()) return NextResponse.redirect(new URL('/login', publicOrigin(req)));
   const next = new URL(req.url).searchParams.get('next') || '/account';
   const safe = /^\/(?![\/\\])/.test(next) ? next : '/account';
   const state = crypto.randomBytes(24).toString('base64url');
