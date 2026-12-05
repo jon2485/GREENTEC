@@ -18,7 +18,7 @@ async function call(path: string, body: any) {
     body: JSON.stringify(body),
   });
   const text = await r.text(); let j: any = null; try { j = JSON.parse(text); } catch {}
-  if (!r.ok || !j) throw new Error(`PayPlus ${path} HTTP ${r.status}`);
+  if (!r.ok || !j) throw new Error(`PayPlus ${path} HTTP ${r.status}: ${(j?.results?.description || j?.message || text).toString().replace(/\s+/g, ' ').slice(0, 300)}`);
   return j;
 }
 
@@ -30,7 +30,7 @@ export async function createPaymentLink(o: { id: number; total: any; firstName: 
     refURL_success: `${site}/pay/${o.id}?pp=1`, refURL_failure: `${site}/pay/${o.id}?fail=1`, refURL_cancel: `${site}/pay/${o.id}?fail=1`,
     refURL_callback: `${site}/api/payplus/callback`, send_failure_callback: false,
     more_info: String(o.id), more_info_2: 'greentec',
-    customer: { customer_name: `${o.firstName} ${o.lastName}`.trim() || o.email, email: o.email, phone: o.phone },
+    customer: { customer_name: `${o.firstName} ${o.lastName}`.trim() || o.email, email: o.email, ...(String(o.phone || '').replace(/\D/g, '').length >= 9 ? { phone: String(o.phone).replace(/[^\d+]/g, '') } : {}) },
     items: [{ name: `הזמנה ${o.id} – גרינטק`, quantity: 1, price: amount, vat_type: 0 }],
   });
   const link = j?.data?.payment_page_link; const uid = j?.data?.page_request_uid;
