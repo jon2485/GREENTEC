@@ -35,6 +35,16 @@ export async function GET(req: Request) {
     const r = await sendMailDetailed(to, 'בדיקת מייל – גרינטק', '<div dir="rtl" style="font-family:Arial,sans-serif">זהו מייל בדיקה מהאתר החדש של גרינטק. אם קיבלת אותו – שליחת המיילים מהאתר עובדת.</div>', 'מייל בדיקה מהאתר החדש של גרינטק.');
     return json(req, { ready: true, ...r });
   }
+  if (what === 'payplustest') { // one ₪1 test order (owner-approved live PayPlus check) for an account on the shop's own domain
+    const email = String(u.searchParams.get('email') || '').trim().toLowerCase();
+    if (!/^[^@\s]+@greentec\.co\.il$/.test(email)) return json(req, { error: 'only @greentec.co.il' }, 400);
+    const user = await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
+    if (!user) return json(req, { error: 'no such user' }, 404);
+    const p = await db.product.findFirst({ where: { status: 1, NOT: { digitalFile: '' } }, orderBy: { id: 'asc' } });
+    if (!p) return json(req, { error: 'no product' }, 404);
+    const o = await db.order.create({ data: { userId: user.id, email: user.email, firstName: user.name || '', paymentStatus: 'pending', total: 1, isTest: true, items: { create: [{ productId: p.id, name: p.name, mode: 'digital', quantity: 1, origPrice: 1, price: 1 }] } } });
+    return json(req, { order: o.id, product: p.id });
+  }
   if (what === 'summary') {
     const [users, legacyUsers, aliases, orders, byPay, items, grants, credits, carts, paidLines, maxOrder, modes, deleted, testMoved] = await Promise.all([
       db.user.count(), db.user.count({ where: { legacyId: { not: null } } }), db.legacyUserAlias.count(), db.order.count({ where: { legacy: true } }),
