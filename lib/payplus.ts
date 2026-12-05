@@ -14,7 +14,12 @@ const base = () => (payplusLive() ? 'https://restapi.payplus.co.il/api/v1.0/' : 
 async function call(path: string, body: any) {
   const r = await fetch(base() + path, {
     method: 'POST', signal: AbortSignal.timeout(25000),
-    headers: { 'Content-Type': 'application/json', 'api-key': env('PAYPLUS_API_KEY'), 'secret-key': env('PAYPLUS_SECRET_KEY') },
+    headers: {
+      'Content-Type': 'application/json',
+      // PayPlus reads the keys from "Authorization" (JSON); the older api-key/secret-key headers are sent too
+      Authorization: JSON.stringify({ api_key: env('PAYPLUS_API_KEY'), secret_key: env('PAYPLUS_SECRET_KEY') }),
+      'api-key': env('PAYPLUS_API_KEY'), 'secret-key': env('PAYPLUS_SECRET_KEY'),
+    },
     body: JSON.stringify(body),
   });
   const text = await r.text(); let j: any = null; try { j = JSON.parse(text); } catch {}
