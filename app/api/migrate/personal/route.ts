@@ -45,6 +45,11 @@ export async function GET(req: Request) {
     const o = await db.order.create({ data: { userId: user.id, email: user.email, firstName: user.name || '', paymentStatus: 'pending', total: 1, isTest: true, items: { create: [{ productId: p.id, name: p.name, mode: 'digital', quantity: 1, origPrice: 1, price: 1 }] } } });
     return json(req, { order: o.id, product: p.id });
   }
+  if (what === 'orderpeek') { // order state without personal details
+    const o = await db.order.findUnique({ where: { id: Number(new URL(req.url).searchParams.get('id')) }, select: { id: true, paymentStatus: true, paidAt: true, total: true, reference: true, payCard: true, invoiceNumber: true, invoiceError: true, isTest: true, _count: { select: { grants: true } } } });
+    let card: any = {}; try { card = JSON.parse(o?.payCard || '{}'); } catch {}
+    return json(req, o ? { ...o, payCard: { brand: card.brand || '', hasLast4: !!card.last4, payments: card.payments } } : null);
+  }
   if (what === 'testproduct') { // a hidden ₪1 digital product for the live payment test (noindex, no category, not in the sitemap)
     const src = await db.product.findFirst({ where: { digitalFile: { not: '' }, status: 1 }, orderBy: { id: 'asc' }, select: { digitalFile: true } });
     const data: any = { name: 'מוצר בדיקה – תשלום 1 ₪', status: 1, sku: 'TEST-1', robots: 'noindex, nofollow', digitalPrice: 1, price: 1, onlyDigital: true, purchaseModes: '0', buyLabels: { digital: 'הורדת האלבום', order: ['digital'] }, digitalFile: src?.digitalFile || '', metaTitle: 'מוצר בדיקה', content: '<p>מוצר פנימי לבדיקת תשלום. לא מוצג באתר.</p>' };
