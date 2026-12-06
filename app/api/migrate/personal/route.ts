@@ -45,6 +45,12 @@ export async function GET(req: Request) {
     const o = await db.order.create({ data: { userId: user.id, email: user.email, firstName: user.name || '', paymentStatus: 'pending', total: 1, isTest: true, items: { create: [{ productId: p.id, name: p.name, mode: 'digital', quantity: 1, origPrice: 1, price: 1 }] } } });
     return json(req, { order: o.id, product: p.id });
   }
+  if (what === 'invtest') { // חשבונית ירוקה connection check with an invented order – nothing issued; ?pdf=1 returns the sample PDF
+    try { const g = await import('@/lib/greenInvoice'); const r = await g.previewSample();
+      if (new URL(req.url).searchParams.get('pdf') === '1' && r.file) return new Response(Buffer.from(r.file, 'base64'), { headers: { 'Content-Type': 'application/pdf' } });
+      return json(req, { mode: r.mode, pdfBytes: r.pdfBytes }); }
+    catch (e) { return json(req, { error: String((e as Error).message || e).slice(0, 300) }); }
+  }
   if (what === 'ppdiag') { // PayPlus key check: shapes only (never the values) + the gateway's answer per header style
     const k = (process.env.PAYPLUS_API_KEY || ''), s = (process.env.PAYPLUS_SECRET_KEY || ''), pg = (process.env.PAYPLUS_PAGE_UID || '');
     const shape = (v: string) => ({ len: v.length, trimmedLen: v.trim().length, uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()), quotes: /["'{}]/.test(v), spaces: /\s/.test(v.trim()) });

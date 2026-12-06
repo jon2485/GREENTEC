@@ -106,3 +106,10 @@ export async function previewInvoice(orderId: number) {
   const j = await call('documents/preview', { ...buildDocument(o), attachment: false });
   return String(j?.file || '');
 }
+
+/** connection check with an invented order (no customer data): token + /documents/preview. Issues nothing. */
+export async function previewSample() {
+  const o = { id: 0, orderNumber: 'TEST-PREVIEW', firstName: 'לקוח', lastName: 'לדוגמה', email: '', phone: '', total: 65, shippingPrice: 15, discount: 0, paymentMethod: 5, paidAt: new Date(), payCard: JSON.stringify({ brand: 'Visa', last4: '1234', payments: 1 }), items: [{ name: 'מוצר לדוגמה', sku: '7290000000000', quantity: 1, price: 50, exists: true }] };
+  const j = await call('documents/preview', { ...buildDocument(o), attachment: false });
+  return { mode: invoiceMode(), pdfBytes: j?.file ? Buffer.from(String(j.file), 'base64').length : 0, file: String(j?.file || '') };
+}
