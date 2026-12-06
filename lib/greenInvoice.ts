@@ -16,14 +16,17 @@ export const invoiceMode = (): 'off' | 'preview' | 'live' => {
   return m === 'preview' || m === 'live' ? 'preview' : 'off';
 };
 
+// token (2026 API): POST https://api.morning.co/idp/v1/oauth/token {grant_type, client_id, client_secret} → {accessToken, expiresAt}, valid 1 hour
+const TOKEN_URL = () => (env('GREENINVOICE_SANDBOX') === '1' ? 'https://api.sandbox.morning.dev' : 'https://api.morning.co') + '/idp/v1/oauth/token';
 let tok: { v: string; until: number } | null = null;
 async function token(force = false) {
   if (!force && tok && tok.until > Date.now()) return tok.v;
-  const r = await fetch(API() + 'account/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: env('GREENINVOICE_API_ID'), secret: env('GREENINVOICE_API_SECRET') }), signal: AbortSignal.timeout(20000) });
+  const r = await fetch(TOKEN_URL(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ grant_type: 'client_credentials', client_id: env('GREENINVOICE_API_ID'), client_secret: env('GREENINVOICE_API_SECRET') }), signal: AbortSignal.timeout(20000) });
   const text = await r.text(); let j: any = null; try { j = JSON.parse(text); } catch {}
-  const v = j?.token || r.headers.get('x-authorization-bearer') || '';
-  if (!r.ok || !v) throw new Error(`חשבונית ירוקה: התחברות נכשלה (HTTP ${r.status}: ${(j?.errorMessage || j?.message || text || '').toString().replace(/\s+/g, ' ').slice(0, 160)}${j?.errorCode ? ' #' + j.errorCode : ''})`);
-  tok = { v, until: Date.now() + 20 * 60 * 1000 };
+  const v = j?.accessToken || j?.access_token || j?.token || '';
+  if (!r.ok || !v) throw new Error(`חשבונית ירוקה: התחברות נכשלה (HTTP ${r.status}: ${(j?.error_description || j?.error || j?.errorMessage || text || '').toString().replace(/\s+/g, ' ').slice(0, 160)})`);
+  const exp = Date.parse(j?.expiresAt || '') || Date.now() + 60 * 60 * 1000;
+  tok = { v, until: Math.min(exp, Date.now() + 60 * 60 * 1000) - 5 * 60 * 1000 };
   return v;
 }
 async function call(path: string, body: any, retry = true): Promise<any> {
