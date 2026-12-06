@@ -99,3 +99,33 @@ test.describe('קנייה מלאה', () => {
     await expect(page).toHaveURL(/\/login/);
   });
 });
+
+test.describe('אמצעי תשלום', () => {
+  test('כרטיסי בחירה, טקסט הכפתור לפי השיטה, והעברה בנקאית/טלפון מציגים הוראות', async ({ page, watch }) => {
+    const p = await db.product.findFirst({ where: { status: 1, digitalPrice: { not: null }, variantsJson: '' }, orderBy: { id: 'asc' } });
+    await newCustomer(page);
+    for (const [m, text] of [['3', 'העברה בנקאית'], ['1', 'תשלום בטלפון']] as const) {
+      await open(page, watch, productUrl(p!.urlPath));
+      const btn = page.locator('.pp-addbtn[data-mode="digital"]').first().or(page.locator('#ppAdd'));
+      await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/cart') && r.status() === 200), btn.first().click()]);
+      await open(page, watch, '/checkout');
+      const opts = page.locator('.gt-pay-opt');
+      expect(await opts.count()).toBeGreaterThanOrEqual(3);
+      await expect(page.locator('#pm5')).toBeChecked();
+      await expect(page.locator('[data-gt-pay-submit]')).toHaveText('להמשך לתשלום מאובטח');
+      await page.locator(`label[for="pm${m}"]`).click();
+      await expect(page.locator(`#pm${m}`)).toBeChecked();
+      await expect(page.locator('[data-gt-pay-submit]')).toContainText(text);
+      await fillCheckout(page);
+      await Promise.all([page.waitForURL(/\/pay\/\d+/), page.locator('[data-gt-pay-submit]').click()]);
+      const id = +page.url().match(/\/pay\/(\d+)/)![1];
+      const o = await db.order.findUnique({ where: { id } });
+      expect(o?.paymentMethod).toBe(+m); expect(o?.paymentStatus).toBe('pending');
+      await expect(page.locator('h1')).toContainText('ההזמנה התקבלה');
+      await expect(page.locator('.gt-paybox h5').first()).toContainText(text);
+      if (m === '3') await expect(page.locator('.gt-bank')).toContainText('חשבון');
+      await page.request.post('/api/cart', { data: { action: 'clear' } }).catch(() => null);
+    }
+    clean(watch, 'payment methods');
+  });
+});

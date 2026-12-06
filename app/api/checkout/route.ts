@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
 import { cartView } from '@/lib/cartData';
+import { saveCart } from '@/lib/cart';
 
 export async function POST(req: Request) {
   const u = await currentUser();
@@ -20,5 +21,7 @@ export async function POST(req: Request) {
     ip: req.headers.get('x-forwarded-for') || '', userAgent: req.headers.get('user-agent') || '', isTest: process.env.STAGING === '1',
     items: { create: v.items.map((i: any) => ({ productId: i.product.id, name: (i.variant ? `${i.product.name} (${i.variant})` : i.product.name) + (i.mode === 'link' ? ` – ${i.label}` : ''), sku: i.product.sku || String(i.product.id), mode: i.mode, quantity: i.qty, origPrice: i.unit, price: i.unit })) },
   } });
+  // bank transfer / phone: the order is placed now and paid offline – the cart is done
+  if (order.paymentMethod === 1 || order.paymentMethod === 3) await saveCart([]);
   return NextResponse.redirect(new URL(`/pay/${order.id}`, publicOrigin(req)), 303);
 }

@@ -497,3 +497,31 @@ a.gt-ann-item::after { content: "‹"; color: #cadb2d; font-weight: 700; margin-
   .gt-player .player-wrapper { padding: 14px 16px 16px; }
   .gt-player .player-volume-wrapper { display: none; } /* phones use the hardware volume */
 }
+
+/* payment methods (checkout) – lib/payMethods.ts */
+.gt-pay{display:grid;gap:10px}
+.gt-pay-opt{display:block;margin:0;cursor:pointer}
+.gt-pay-input{position:absolute;opacity:0;pointer-events:none}
+.gt-pay-card{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1.5px solid #e3e5e8;border-radius:14px;background:#fff;transition:border-color .15s,box-shadow .15s,background .15s;font-family:Heebo,sans-serif}
+@media (hover:hover){.gt-pay-opt:hover .gt-pay-card{border-color:#c8cbd0}}
+.gt-pay-input:focus-visible+.gt-pay-card{outline:2px solid #2a2b2c;outline-offset:2px}
+.gt-pay-input:checked+.gt-pay-card{border-color:#b7c71f;background:#fafcef;box-shadow:0 0 0 3px rgba(202,219,45,.28)}
+.gt-pay-icon{flex:0 0 52px;line-height:0}
+.gt-pay-icon svg{width:52px;height:auto;display:block}
+.gt-pay-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.gt-pay-title{font-weight:600;font-size:16px;color:#2a2b2c}
+.gt-pay-sub{font-size:13px;color:#6c6d70;line-height:1.4}
+.gt-pay-check{flex:0 0 22px;width:22px;height:22px;border-radius:50%;border:1.5px solid #c8cbd0;position:relative;transition:all .15s}
+.gt-pay-input:checked+.gt-pay-card .gt-pay-check{border:6px solid #2a2b2c;background:#cadb2d}
+.btn.btn-primary.gt-pay-submit{min-height:54px;font-size:17px} /* the site's outline pill, a little taller */
+.gt-pay-secure{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font:13px Heebo,sans-serif;color:#6c6d70}
+/* pay page (per method) */
+.gt-paybox{border:1.5px solid #e3e5e8;border-radius:16px;padding:20px;background:#fff;font-family:Heebo,sans-serif;margin-bottom:16px}
+.gt-paybox h5{display:flex;align-items:center;gap:10px;font-size:18px;margin:0 0 10px}
+.gt-paybox h5 svg{width:40px;height:auto}
+.gt-paybox .gt-bank{background:#f7f9ea;border-radius:12px;padding:12px 16px;margin:10px 0;line-height:1.8}
+.gt-pay-alt{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.gt-pay-alt form{margin:0}
+.gt-btn-paypal{background:#ffc439;border:0;color:#111;font-weight:700;border-radius:999px;min-height:48px;padding:0 28px;display:inline-flex;align-items:center;gap:8px}
+.gt-btn-paypal:hover{background:#f2ba36}
+.gt-btn-paypal svg{width:34px;height:auto}

@@ -163,3 +163,12 @@ document.addEventListener('click', function (e) {
   var ids = (b.getAttribute('data-dl-all') || '').split(',').filter(Boolean);
   ids.forEach(function (id, i) { setTimeout(function () { var f = document.createElement('iframe'); f.style.display = 'none'; f.src = '/api/download/' + id; (document.getElementById('gt-overlays') || document.body).appendChild(f); setTimeout(function () { f.remove(); }, 60000); }, i * 1500); });
 });
+
+// checkout: the submit button names the chosen payment method (lib/payMethods.ts)
+(function () {
+  var box = document.querySelector('[data-gt-pay]'); if (!box) return;
+  var btn = document.querySelector('[data-gt-pay-submit]'); var t = {};
+  try { t = JSON.parse(box.getAttribute('data-submit') || '{}'); } catch (e) {}
+  function upd() { var c = box.querySelector('input[name="paymentMethod"]:checked'); if (btn && c && t[c.value]) btn.textContent = t[c.value]; }
+  box.addEventListener('change', upd); upd();
+})();

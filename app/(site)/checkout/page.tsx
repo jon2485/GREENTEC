@@ -8,6 +8,7 @@ import { money } from '@/lib/format';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'תשלום | גרינטק', robots: { index: false } };
 
+import { payMethodsHtml, PAY_SUBMIT } from '@/lib/payMethods';
 export default async function Checkout({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const u = await currentUser();
@@ -34,7 +35,7 @@ ${ship}${card('הערות להזמנה', '<textarea class="form-control" name="n
 ${v.items.map((i: any) => `<div class="d-flex justify-content-between"><p class="mb-0">${esc(i.product.name)} <small class="text-secondary">· ${esc(i.label)}${i.qty > 1 ? ' × ' + i.qty : ''}</small></p><p class="mb-0">${money(i.total)}</p></div>`).join('')}
 <div class="d-flex justify-content-between"><p class="mb-0">משלוח</p><p class="mb-0">${!v.needsShipping ? 'ללא' : v.shipping ? money(v.shipping) : 'חינם'}</p></div>${v.discount ? `<div class="d-flex justify-content-between"><p class="mb-0">הנחה (${esc(v.coupon?.code)})</p><p class="mb-0">-${money(v.discount)}</p></div>` : ''}</div>
 <div class="d-flex justify-content-between py-4 border-bottom"><h5 class="fs-5 mb-0">סה״כ</h5><h5 class="fs-4 text-green mb-0">${money(v.total)}</h5></div>
-<div class="py-3"><label class="form-label">אמצעי תשלום</label><div class="form-check"><input class="form-check-input" type="radio" name="paymentMethod" value="5" id="pm5" checked><label class="form-check-label" for="pm5">כרטיס אשראי</label></div><div class="form-check"><input class="form-check-input" type="radio" name="paymentMethod" value="2" id="pm2"><label class="form-check-label" for="pm2">PayPal</label></div><div class="form-check"><input class="form-check-input" type="radio" name="paymentMethod" value="3" id="pm3"><label class="form-check-label" for="pm3">העברה בנקאית</label></div></div>
-<button type="submit" class="btn btn-primary w-100">לתשלום</button></div></div></div></div></form></div></section>`;
+<div class="py-3"><div class="form-label mb-2">אמצעי תשלום</div>${payMethodsHtml()}</div>
+<button type="submit" class="btn btn-primary w-100 gt-pay-submit" data-gt-pay-submit>${PAY_SUBMIT[5]}</button><p class="gt-pay-secure"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Z"/></svg> התשלום מאובטח ומוצפן. פרטי האשראי לא נשמרים באתר.</p></div></div></div></div></form></div></section>`;
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }

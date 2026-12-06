@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   if (!payplusReady()) return NextResponse.redirect(new URL(`/pay/${o.id}?err=gateway`, publicOrigin(req)), 303);
   try {
     const { link, uid } = await createPaymentLink(o, publicOrigin(req));
-    await db.order.update({ where: { id: o.id }, data: { payRequestUid: uid, paymentStatus: 'pending' } });
+    await db.order.update({ where: { id: o.id }, data: { payRequestUid: uid, paymentStatus: 'pending', paymentMethod: 5 } });
     return NextResponse.redirect(link, 303);
   } catch (e) {
     console.error('payplus start', o.id, String(e).slice(0, 200));
