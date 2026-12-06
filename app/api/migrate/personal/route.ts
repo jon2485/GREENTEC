@@ -57,7 +57,8 @@ export async function GET(req: Request) {
     return json(req, { id: p.id, url: p.urlPath, hasFile: !!src });
   }
   if (what === 'invtest') { // חשבונית ירוקה connection check with an invented order – nothing issued; ?pdf=1 returns the sample PDF
-    try { const g = await import('@/lib/greenInvoice'); const r = await g.previewSample();
+    try { const g = await import('@/lib/greenInvoice'); const oid = Number(new URL(req.url).searchParams.get('order')) || 0;
+      const r = oid ? { mode: g.invoiceMode(), file: await g.previewInvoice(oid), pdfBytes: 0 } : await g.previewSample(); if (oid) r.pdfBytes = Buffer.from(r.file, 'base64').length;
       if (new URL(req.url).searchParams.get('pdf') === '1' && r.file) return new Response(Buffer.from(r.file, 'base64'), { headers: { 'Content-Type': 'application/pdf' } });
       return json(req, { mode: r.mode, pdfBytes: r.pdfBytes }); }
     catch (e) { const shape = (v: string) => ({ len: v.length, trimmedLen: v.trim().length, uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()), quotes: /["'{}]/.test(v), spaces: /\s/.test(v.trim()) });
