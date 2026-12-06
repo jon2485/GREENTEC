@@ -331,6 +331,11 @@ model Order {
   userAgent       String   @default("")
   trackingCode    String   @default("") // קישור מעקב הזמנה (shipping tracking code)
   payRequestUid   String   @default("") // PayPlus page_request_uid of the payment page opened for this order
+  payCard         String   @default("") // {"brand","last4","payments"} from the gateway – for the invoice
+  invoiceId       String   @default("") // חשבונית ירוקה document id ("pending" while it is being issued)
+  invoiceNumber   String   @default("")
+  invoiceUrl      String   @default("")
+  invoiceError    String   @default("")
   isTest          Boolean  @default(false)
   legacy          Boolean  @default(false) // imported from the old system (id = legacy order id)
   orderNumber     String   @default("")

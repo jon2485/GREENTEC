@@ -190,3 +190,16 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - Order e-mails (`lib/orderMail.ts`): confirmation on first payment (`completeOrder`), status change when the status has "שליחת הודעה", tracking link when `trackingCode` is set/changed, admin note with "לשלוח ללקוח". Personal area shows the tracking link and the status message.
 - Shipping (`lib/shipping.ts`): methods per country (checkout country select, default IL); fixed price, or weight tiers when the method has no price (legacy "משקלים", seeded by `syncShippingWeights()`); "חינם מעל" only when > 0.
 - Railway limits: web 1 vCPU / 2 GB, Postgres 1 vCPU / 1 GB (owner budget: never above ~$120/month, site must never go down → no hard billing limit).
+
+## 15. חשבונית ירוקה (morning) – invoices (2026-12-06)
+
+- `lib/greenInvoice.ts`: one "חשבונית מס / קבלה" (type 320) per paid order, built like the legacy site's documents
+  (description = order number, a row per line with catalogNum = מק"ט and VAT-inclusive prices, shipping/discount rows,
+  payment = card brand + last 4 + regular/payments from PayPlus (`Order.payCard`), PayPal = type 5), PDF e-mailed to the customer.
+  Called from `completeOrder` (first payment only, never for `isTest`, never for legacy orders); idempotent (`invoiceId`
+  claim). Stored on the order: `invoiceId/Number/Url/Error`. Admin order → card "חשבונית" (retry / sample PDF at
+  `/admin/invoice-preview/{id}`); the customer's order view links the invoice.
+- Variables: `GREENINVOICE_API_ID`, `GREENINVOICE_API_SECRET` (a NEW key named greentec-new-site – the legacy site keeps its
+  own key "website"; never delete it before cutover), `GREENINVOICE_MODE` = off (default) | preview (staging: builds via
+  /documents/preview, nothing issued) | live (production only; ignored when STAGING=1). Turn on live only at cutover,
+  and only once the legacy site stops issuing (otherwise each order gets two invoices).

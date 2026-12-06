@@ -60,7 +60,7 @@ function find(o: any, keys: string[], depth = 0): any {
   for (const v of Object.values(o)) { const r = find(v, keys, depth + 1); if (r !== undefined) return r; }
   return undefined;
 }
-export type PayPlusTx = { approved: boolean; amount: number | null; orderId: number | null; reference: string; requestUid: string };
+export type PayPlusTx = { approved: boolean; amount: number | null; orderId: number | null; reference: string; requestUid: string; card: { brand?: string; last4?: string; payments?: number } };
 export function readTx(j: any): PayPlusTx {
   const code = String(find(j, ['status_code']) ?? '');
   const status = String(find(j, ['status']) ?? '').toLowerCase();
@@ -70,6 +70,11 @@ export function readTx(j: any): PayPlusTx {
     orderId: +String(find(j, ['more_info']) ?? '') || null,
     reference: String(find(j, ['approval_number', 'voucher_number', 'number', 'transaction_uid', 'uid']) ?? ''),
     requestUid: String(find(j, ['payment_page_request_uid', 'page_request_uid']) ?? ''),
+    card: {
+      brand: String(find(j, ['brand_name', 'card_brand', 'brand']) ?? find(j, ['clearing_name', 'issuer_name']) ?? ''),
+      last4: String(find(j, ['four_digits', 'card_last_digits', 'last_four_digits']) ?? '').replace(/\D/g, '').slice(-4),
+      payments: Number(find(j, ['number_of_payments', 'payments'])) || 1,
+    },
   };
 }
 /** ask PayPlus for the final state of a payment page (the only source we trust) */
@@ -91,6 +96,6 @@ export async function settleOrder(orderId: number): Promise<'paid' | 'already' |
     await db.order.update({ where: { id: o.id }, data: { importWarning: `PayPlus: סכום ששולם ${tx.amount} שונה מסכום ההזמנה – לבדיקה ידנית` } });
     return 'mismatch';
   }
-  await completeOrder(o.id, `PayPlus ${tx.reference}`.trim());
+  await completeOrder(o.id, `PayPlus ${tx.reference}`.trim(), JSON.stringify(tx.card));
   return 'paid';
 }

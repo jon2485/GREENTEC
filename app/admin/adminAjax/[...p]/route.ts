@@ -86,6 +86,7 @@ async function handle(mod: string, action: string, id: number, f: FormData, url:
     case 'orders/save_payment': return O.orderSavePayment(id, f) as Promise<R>;
     case 'orders/save_customer': return O.orderSaveCustomer(id, f) as Promise<R>;
     case 'orders/save_items': return O.orderSaveItems(id, f) as Promise<R>;
+    case 'orders/invoice': { const r = await (await import('@/lib/greenInvoice')).issueInvoice(id, { force: f.get('force') === '1' }); return r.ok ? ok(r.message, { reload: true }) : err(r.message); }
     case 'orders/add_memo': { const t = String(f.get('text') || '').trim(); if (!t) return err('הערה ריקה'); await db.orderMemo.create({ data: { orderId: id, text: t } }); const sent = f.get('notify') === '1' ? await (await import('@/lib/orderMail')).mailMemo(id, t) : false; return ok('ההערה נוספה' + (sent ? ' ונשלחה ללקוח במייל' : f.get('notify') === '1' ? ' (המייל לא נשלח)' : ''), { reload: true }); }
     case 'orders/delete': await db.order.update({ where: { id }, data: { deleted: true } }); return ok('ההזמנה הועברה להזמנות שנמחקו', { redirect: '/admin?am=orders&ac=deleted_list' });
     case 'orders/restore': await db.order.update({ where: { id }, data: { deleted: false } }); return ok('ההזמנה שוחזרה', { reload: true });
