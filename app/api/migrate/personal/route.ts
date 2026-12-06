@@ -49,7 +49,8 @@ export async function GET(req: Request) {
     try { const g = await import('@/lib/greenInvoice'); const r = await g.previewSample();
       if (new URL(req.url).searchParams.get('pdf') === '1' && r.file) return new Response(Buffer.from(r.file, 'base64'), { headers: { 'Content-Type': 'application/pdf' } });
       return json(req, { mode: r.mode, pdfBytes: r.pdfBytes }); }
-    catch (e) { return json(req, { error: String((e as Error).message || e).slice(0, 300) }); }
+    catch (e) { const shape = (v: string) => ({ len: v.length, trimmedLen: v.trim().length, uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()), quotes: /["'{}]/.test(v), spaces: /\s/.test(v.trim()) });
+      return json(req, { error: String((e as Error).message || e).slice(0, 300), id: shape(process.env.GREENINVOICE_API_ID || ''), secret: shape(process.env.GREENINVOICE_API_SECRET || ''), same: (process.env.GREENINVOICE_API_ID || '').trim() === (process.env.GREENINVOICE_API_SECRET || '').trim(), mode: process.env.GREENINVOICE_MODE || '' }); }
   }
   if (what === 'ppdiag') { // PayPlus key check: shapes only (never the values) + the gateway's answer per header style
     const k = (process.env.PAYPLUS_API_KEY || ''), s = (process.env.PAYPLUS_SECRET_KEY || ''), pg = (process.env.PAYPLUS_PAGE_UID || '');

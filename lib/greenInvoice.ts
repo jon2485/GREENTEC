@@ -20,9 +20,9 @@ let tok: { v: string; until: number } | null = null;
 async function token(force = false) {
   if (!force && tok && tok.until > Date.now()) return tok.v;
   const r = await fetch(API() + 'account/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: env('GREENINVOICE_API_ID'), secret: env('GREENINVOICE_API_SECRET') }), signal: AbortSignal.timeout(20000) });
-  const j: any = await r.json().catch(() => null);
+  const text = await r.text(); let j: any = null; try { j = JSON.parse(text); } catch {}
   const v = j?.token || r.headers.get('x-authorization-bearer') || '';
-  if (!r.ok || !v) throw new Error(`חשבונית ירוקה: התחברות נכשלה (HTTP ${r.status}${j?.errorMessage ? ': ' + j.errorMessage : ''})`);
+  if (!r.ok || !v) throw new Error(`חשבונית ירוקה: התחברות נכשלה (HTTP ${r.status}: ${(j?.errorMessage || j?.message || text || '').toString().replace(/\s+/g, ' ').slice(0, 160)}${j?.errorCode ? ' #' + j.errorCode : ''})`);
   tok = { v, until: Date.now() + 20 * 60 * 1000 };
   return v;
 }
