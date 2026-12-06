@@ -1,7 +1,6 @@
 // The four legacy payment methods (Order.paymentMethod): 5 כרטיס אשראי · 2 PayPal · 3 העברה בנקאית · 1 טלפון.
 // Rendered as selectable cards in the checkout; the radios keep the legacy values. Styles: .gt-pay-* in gt-app.css,
 // behaviour (button text per method) in gt-site.js ([data-gt-pay]).
-import { paypalReady } from './paypal';
 
 const ICON: Record<number, string> = {
   5: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="1" y="1" width="46" height="30" rx="5" fill="#2a2b2c"/><rect x="1" y="7" width="46" height="5" fill="#cadb2d"/><rect x="6" y="19" width="14" height="3" rx="1.5" fill="#9a9b9d"/><rect x="6" y="24" width="9" height="2.5" rx="1.25" fill="#6c6d70"/><circle cx="35" cy="22" r="4.6" fill="#eb001b" opacity=".9"/><circle cx="40" cy="22" r="4.6" fill="#f79e1b" opacity=".9"/></svg>',
@@ -18,7 +17,8 @@ const SUB: Record<number, string> = {
 };
 export const PAY_SUBMIT: Record<number, string> = { 5: 'להמשך לתשלום מאובטח', 2: 'להמשך לתשלום ב‑PayPal', 3: 'לסיום ההזמנה – העברה בנקאית', 1: 'לסיום ההזמנה – תשלום בטלפון' };
 
-export const payMethodsShown = () => [5, ...(paypalReady() ? [2] : []), 3, 1];
+// PayPal is always offered, as on the legacy site; until PAYPAL_* keys are set the pay page asks the team to follow up
+export const payMethodsShown = () => [5, 2, 3, 1];
 
 export function payMethodsHtml(selected = 5) {
   const list = payMethodsShown();

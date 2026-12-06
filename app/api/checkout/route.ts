@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
 import { cartView } from '@/lib/cartData';
 import { saveCart } from '@/lib/cart';
+import { paypalReady } from '@/lib/paypal';
 
 export async function POST(req: Request) {
   const u = await currentUser();
@@ -22,6 +23,6 @@ export async function POST(req: Request) {
     items: { create: v.items.map((i: any) => ({ productId: i.product.id, name: (i.variant ? `${i.product.name} (${i.variant})` : i.product.name) + (i.mode === 'link' ? ` – ${i.label}` : ''), sku: i.product.sku || String(i.product.id), mode: i.mode, quantity: i.qty, origPrice: i.unit, price: i.unit })) },
   } });
   // bank transfer / phone: the order is placed now and paid offline – the cart is done
-  if (order.paymentMethod === 1 || order.paymentMethod === 3) await saveCart([]);
+  if (order.paymentMethod === 1 || order.paymentMethod === 3 || (order.paymentMethod === 2 && !paypalReady())) await saveCart([]);
   return NextResponse.redirect(new URL(`/pay/${order.id}`, publicOrigin(req)), 303);
 }

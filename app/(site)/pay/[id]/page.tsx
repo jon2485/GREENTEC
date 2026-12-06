@@ -30,6 +30,10 @@ ${payplusReady() || paypalReady() ? `<div class="gt-paybox"><h5>מעדיפים �
     return `<div class="gt-paybox"><h5>תשלום בטלפון</h5><p>ההזמנה נשמרה. נציג שלנו יחזור אליך בשעות הפעילות (א׳–ה׳ 10:00–16:00) להשלמת התשלום.</p><p>אפשר גם להתקשר אלינו: <a href="tel:0508666800" dir="ltr"><b>${PHONE}</b></a>, ולמסור את מספר ההזמנה <b dir="ltr">${num}</b>.</p></div>
 ${payplusReady() || paypalReady() ? `<div class="gt-paybox"><h5>מעדיפים לשלם עכשיו?</h5><div class="gt-pay-alt">${cardBtn(o.id)}${paypalBtn(o.id)}</div></div>` : ''}`;
   }
+  if (o.paymentMethod === 2 && !paypalReady()) {
+    return `<div class="gt-paybox"><h5>${svgPP} תשלום ב‑PayPal</h5><p>ההזמנה נשמרה. נציג שלנו ישלח אליך בקשת תשלום ב‑PayPal למייל שמסרת, בשעות הפעילות (א׳–ה׳ 10:00–16:00). מספר ההזמנה: <b dir="ltr">${num}</b>.</p></div>
+${payplusReady() ? `<div class="gt-paybox"><h5>מעדיפים לשלם עכשיו?</h5><div class="gt-pay-alt">${cardBtn(o.id)}</div></div>` : ''}`;
+  }
   if (o.paymentMethod === 2 && paypalReady()) {
     return `<div class="gt-paybox"><h5>${svgPP} תשלום ב‑PayPal</h5><p>${money(o.total)} · התשלום מתבצע באתר המאובטח של PayPal, ובסיומו תחזרו לכאן אוטומטית.</p><div class="gt-pay-alt">${paypalBtn(o.id)}${cardBtn(o.id, 'או בכרטיס אשראי')}</div></div>`;
   }
@@ -47,7 +51,7 @@ export default async function Pay({ params, searchParams }: { params: Promise<{ 
   const digital = o.items.some((i) => i.mode === 'digital' || i.mode === 'both');
   const body = o.paymentStatus === 'completed'
     ? `<h1 class="header-text">תודה! ההזמנה התקבלה</h1><p class="subheader-text">מספר הזמנה ${o.id} · סה״כ ${money(o.total)}</p>${digital ? '<p><a class="btn btn-primary" href="/account?tab=downloads">להורדות שלי</a></p>' : ''}<p><a class="btn btn-secondary-outline" href="/account?tab=orders">להזמנות שלי</a></p>`
-    : `<h1 class="header-text">${o.paymentMethod === 1 || o.paymentMethod === 3 ? 'ההזמנה התקבלה' : 'תשלום על הזמנה ' + o.id}</h1><p class="subheader-text">${o.paymentMethod === 1 || o.paymentMethod === 3 ? `מספר הזמנה ${o.id} · ` : ''}לתשלום: ${money(o.total)}</p>${sp.fail ? '<p class="gt-flash err">התשלום בוטל. אפשר לנסות שוב.</p>' : ''}
+    : `<h1 class="header-text">${o.paymentMethod === 1 || o.paymentMethod === 3 || (o.paymentMethod === 2 && !paypalReady()) ? 'ההזמנה התקבלה' : 'תשלום על הזמנה ' + o.id}</h1><p class="subheader-text">${o.paymentMethod === 1 || o.paymentMethod === 3 || (o.paymentMethod === 2 && !paypalReady()) ? `מספר הזמנה ${o.id} · ` : ''}לתשלום: ${money(o.total)}</p>${sp.fail ? '<p class="gt-flash err">התשלום בוטל. אפשר לנסות שוב.</p>' : ''}
 ${sp.pp && o.paymentStatus !== 'completed' ? '<p class="gt-flash">התשלום מתעדכן… אם שילמת, ההזמנה תסומן כשולמה בתוך דקה. <a href="?pp=1">רענון</a></p>' : ''}${sp.err === 'gateway' ? '<p class="gt-flash err">לא הצלחנו לפתוח את דף התשלום. נסה שוב בעוד רגע.</p>' : ''}
 ${await methodBox(o)}<div class="card custom-card"><div class="card-body">${testPayments() ? '<h5 class="card-title">סליקה בסביבת בדיקה</h5><p>זה מסך סליקה מדומה, בלי חיוב.</p>' : '<h5 class="card-title">פרטי ההזמנה</h5>'}
 <ul>${o.items.map((i) => `<li>${esc(i.name)} – ${money(Number(i.price) * i.quantity)}</li>`).join('')}</ul>
