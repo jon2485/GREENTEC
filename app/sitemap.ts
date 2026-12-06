@@ -8,7 +8,7 @@ const abs = (site: string, u: string) => (!u ? '' : /^https?:\/\//.test(u) ? u :
 export default async function sitemap() {
   const site = (process.env.SITE_URL || 'https://www.greentec.co.il').replace(/\/$/, '');
   const [p, c, pg, a, s] = await Promise.all([
-    db.product.findMany({ where: { status: 1 }, select: { urlPath: true, updatedAt: true, mainImage: true } }),
+    db.product.findMany({ where: { status: 1, NOT: { robots: { contains: 'noindex' } } }, select: { urlPath: true, updatedAt: true, mainImage: true } }),
     db.category.findMany({ select: { id: true, url: true } }),
     db.page.findMany({ where: { active: true, NOT: { url: '' } }, select: { url: true } }),
     db.article.findMany({ where: { status: true }, select: { id: true, url: true, createdAt: true, image: true } }),

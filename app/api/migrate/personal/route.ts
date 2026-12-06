@@ -45,6 +45,12 @@ export async function GET(req: Request) {
     const o = await db.order.create({ data: { userId: user.id, email: user.email, firstName: user.name || '', paymentStatus: 'pending', total: 1, isTest: true, items: { create: [{ productId: p.id, name: p.name, mode: 'digital', quantity: 1, origPrice: 1, price: 1 }] } } });
     return json(req, { order: o.id, product: p.id });
   }
+  if (what === 'testproduct') { // a hidden ₪1 digital product for the live payment test (noindex, no category, not in the sitemap)
+    const src = await db.product.findFirst({ where: { digitalFile: { not: '' }, status: 1 }, orderBy: { id: 'asc' }, select: { digitalFile: true } });
+    const data: any = { name: 'מוצר בדיקה – תשלום 1 ₪', status: 1, sku: 'TEST-1', robots: 'noindex, nofollow', digitalPrice: 1, price: 1, onlyDigital: true, purchaseModes: '0', buyLabels: { digital: 'הורדת האלבום', order: ['digital'] }, digitalFile: src?.digitalFile || '', metaTitle: 'מוצר בדיקה', content: '<p>מוצר פנימי לבדיקת תשלום. לא מוצג באתר.</p>' };
+    const p = await db.product.upsert({ where: { urlPath: '/בדיקה/מוצר-בדיקה-1-שח' }, create: { urlPath: '/בדיקה/מוצר-בדיקה-1-שח', ...data }, update: data, select: { id: true, urlPath: true } });
+    return json(req, { id: p.id, url: p.urlPath, hasFile: !!src });
+  }
   if (what === 'invtest') { // חשבונית ירוקה connection check with an invented order – nothing issued; ?pdf=1 returns the sample PDF
     try { const g = await import('@/lib/greenInvoice'); const r = await g.previewSample();
       if (new URL(req.url).searchParams.get('pdf') === '1' && r.file) return new Response(Buffer.from(r.file, 'base64'), { headers: { 'Content-Type': 'application/pdf' } });
