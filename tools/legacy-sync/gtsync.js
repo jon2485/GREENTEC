@@ -41,7 +41,7 @@
   // ---------- legacy admin readers ----------
   async function dt(url) { // the admin's DataTables JSON lists: the legacy server returns rows 0..start+length, so one request
     for (let a = 0; a < 4; a++) {
-      try { S.at = url; const r = await fetch(url, { method: 'POST', credentials: 'include', signal: AbortSignal.timeout(240000), body: new URLSearchParams({ draw: '1', start: '0', length: '200000' }), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      try { S.at = url; const r = await fetch(url, { method: 'POST', credentials: 'include', signal: AbortSignal.timeout(240000), body: new URLSearchParams({ draw: '1', start: '0', length: '60000' }), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         if (r.ok) { const j = await r.json(); if (j.data.length !== +j.recordsTotal) S.errors.push(`${url} ${j.data.length}/${j.recordsTotal}`); return j.data; } } catch (e) { S.errors.push('list ' + String(e.message).slice(0, 60)); }
       await sleep(5000);
     }
