@@ -101,6 +101,11 @@ export async function GET(req: Request) {
     const rows = await db.order.findMany({ where: { legacy: true, id: { gte: from, lte: to } }, select: { id: true, paymentStatus: true, userStatusId: true, total: true }, orderBy: { id: 'asc' } });
     return json(req, { rows: rows.map((r) => [r.id, r.paymentStatus, r.userStatusId, Number(r.total)]) });
   }
+  if (what === 'supplierNonLegacy') { // paid supplier lines that did not come from the legacy site (ids only)
+    const rows: any[] = await db.$queryRawUnsafe(`SELECT o.id, o."isTest" AS t, p."vendorLegacyId" AS v FROM "OrderItem" i JOIN "Product" p ON p.id = i."productId" JOIN "Order" o ON o.id = i."orderId"
+      WHERE p."vendorLegacyId" IS NOT NULL AND o."paymentStatus" = 'completed' AND o.deleted = false AND o.legacy = false`);
+    return json(req, { rows });
+  }
   if (what === 'supplierLines') { // per supplier (legacy user id): paid lines and ticked lines, to compare with the legacy user cards
     const rows: any[] = await db.$queryRawUnsafe(`SELECT p."vendorLegacyId" AS v, COUNT(*)::int AS n, COUNT(*) FILTER (WHERE i."supplierStatus")::int AS paid
       FROM "OrderItem" i JOIN "Product" p ON p.id = i."productId" JOIN "Order" o ON o.id = i."orderId"
