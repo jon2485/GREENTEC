@@ -34,6 +34,9 @@ test.describe('משתמש ספק', () => {
       await expect(page.locator('body')).not.toContainText(buyerLast); // never the buyer
       await expect(page.locator('body')).not.toContainText(other!.name);
       await expect(page.locator('body')).not.toContainText(num + '-unpaid');
+      // scrolling only: no date filter, no paging (owner 2026-12-07)
+      await expect(page.locator('input[name="from"], input[name="to"], input[type="date"]')).toHaveCount(0);
+      await expect(page.locator('nav[aria-label="עמודים"]')).toHaveCount(0);
 
       // a regular customer has no such tab
       const ctx2 = await browser.newContext(); const p2 = await ctx2.newPage();
