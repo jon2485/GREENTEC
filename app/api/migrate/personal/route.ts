@@ -17,6 +17,14 @@ export async function POST(req: Request) {
   if (!tokenOk(tokenFrom(req, body))) return json(req, { error: 'unauthorized' }, 401);
   const kind = String(body?.kind || ''); const recs = body?.records; const dry = !!body?.dry;
   if (!Array.isArray(recs) || recs.length > 1000) return json(req, { error: 'bad batch' }, 400);
+  if (kind === 'stock') { // live legacy stock: [{ id, q }] (q '' = unlimited); dry = report only
+    const ids = recs.map((r: any) => +r.id).filter(Boolean);
+    const cur = new Map((await db.product.findMany({ where: { id: { in: ids } }, select: { id: true, quantity: true } })).map((p) => [p.id, p.quantity]));
+    const changes: { id: number; from: number | null; to: number | null }[] = [];
+    for (const r of recs) { const id = +r.id; if (!cur.has(id)) continue; const s = String(r.q ?? '').trim(); const to = s === '' ? null : Math.trunc(Number(s)); if (s !== '' && !Number.isFinite(to)) continue; const from = cur.get(id) ?? null; if (from !== to) changes.push({ id, from, to }); }
+    if (!dry) for (const c of changes) await db.product.update({ where: { id: c.id }, data: { quantity: c.to } });
+    return json(req, { checked: recs.length, known: cur.size, changed: changes.length, sample: changes.slice(0, 15) });
+  }
   const res = kind === 'users' ? await importUsers(recs, dry) : kind === 'orders' ? await importOrders(recs, dry) : kind === 'carts' ? await importCarts(recs[0], dry) : kind === 'supplierPaid' ? await importSupplierPaid(recs, dry) : kind === 'lineModes' ? await importLineModes(recs, dry) : kind === 'usersGone' ? await importUsersGone(recs, dry) : kind === 'ordersGone' ? await importOrdersGone(recs, dry) : null;
   if (!res) return json(req, { error: 'unknown kind' }, 400);
   // the report has counts and reasons only; previews (personal data) are returned only for dry runs
