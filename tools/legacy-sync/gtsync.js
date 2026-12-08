@@ -39,13 +39,24 @@
   }
 
   // ---------- legacy admin readers ----------
-  async function dt(url) { // the admin's DataTables JSON lists: the legacy server returns rows 0..start+length, so one request
+  // the admin's DataTables JSON lists: the legacy server returns the rows [start, 2*start + length) – so the list is read in
+  // doubling windows ([0,4000) → [4000,8000) → [8000,16000) …) instead of one huge request that it now refuses
+  async function dtPart(url, start, length) {
     for (let a = 0; a < 4; a++) {
-      try { S.at = url; const r = await fetch(url, { method: 'POST', credentials: 'include', signal: AbortSignal.timeout(240000), body: new URLSearchParams({ draw: '1', start: '0', length: '60000' }), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-        if (r.ok) { const j = await r.json(); if (j.data.length !== +j.recordsTotal) S.errors.push(`${url} ${j.data.length}/${j.recordsTotal}`); return j.data; } } catch (e) { S.errors.push('list ' + String(e.message).slice(0, 60)); }
+      try { S.at = url; const r = await fetch(url, { method: 'POST', credentials: 'include', signal: AbortSignal.timeout(240000), body: new URLSearchParams({ draw: '1', start: String(start), length: String(length) }), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (r.ok) return await r.json(); S.errors.push(`${url} @${start}: HTTP ${r.status}`); } catch (e) { S.errors.push(`list @${start} ` + String(e.message).slice(0, 60)); }
       await sleep(5000);
     }
     throw new Error('list failed ' + url);
+  }
+  async function dt(url) {
+    const first = await dtPart(url, 0, 4000); const total = +first.recordsTotal; const rows = [...first.data];
+    for (let start = 4000; rows.length < total; start *= 2) {
+      const j = await dtPart(url, start, 0); if (!j.data.length) break;
+      rows.push(...j.data.slice(0, Math.max(0, total - rows.length)));
+    }
+    if (rows.length !== total) S.errors.push(`${url} ${rows.length}/${total}`);
+    return rows;
   }
   const idIn = (h, re) => +((String(h).match(re) || [])[1] || 0) || null;
   const liveOrderRow = (r) => ({ id: +strip(r[1]), orderNumber: strip(r[2]), fullName: strip(r[3]), userId: idIn(r[3], /edit_user&(?:amp;)?id=(\d+)/), createdAt: strip(r[4]), total: strip(r[5]), paymentType: strip(r[6]), shipping: strip(r[7]), paymentStatus: strip(r[8]), orderStatus: strip(r[9]), city: strip(r[10]), phone: strip(r[11]), viewUrl: '/admin?am=orders&ac=view&id=' + strip(r[1]) });
