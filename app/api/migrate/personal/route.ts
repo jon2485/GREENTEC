@@ -110,6 +110,9 @@ export async function GET(req: Request) {
     const rows = await db.order.findMany({ where: { legacy: true, id: { gte: from, lte: to } }, select: { id: true, paymentStatus: true, userStatusId: true, total: true }, orderBy: { id: 'asc' } });
     return json(req, { rows: rows.map((r) => [r.id, r.paymentStatus, r.userStatusId, Number(r.total)]) });
   }
+  if (what === 'productIds') { // ids of all products (not trashed) – for the live legacy stock sync
+    return json(req, { ids: (await db.product.findMany({ where: { status: { gte: 0 } }, select: { id: true }, orderBy: { id: 'asc' } })).map((p) => p.id) });
+  }
   if (what === 'adminscreen') { // temporary admin-parity check: the new admin's HTML for am/ac/id (compared in the owner's browser; labels only)
     const sp = Object.fromEntries(new URL(req.url).searchParams.entries()); const { screen } = await import('@/lib/admin/screen');
     const admin = await db.user.findFirst({ where: { type: { in: [69, 70, 99] } }, orderBy: { id: 'asc' } });
