@@ -4,7 +4,8 @@
 // POST {kind: users|orders|carts|supplierPaid, records: [...], dry?: bool} → {report, preview}. GET → counts for checking.
 // Delete together with the other /api/migrate routes after the move to the new site.
 import { db } from '@/lib/db';
-import { json, preflight, tokenOk, tokenFrom, readBody } from '@/lib/migrate';
+import { json, preflight, tokenOk, tokenFrom, readBody, cors } from '@/lib/migrate';
+import { NextResponse } from 'next/server';
 import { importUsers, importOrders, importCarts, importSupplierPaid, importLineModes, importUsersGone, importOrdersGone } from '@/lib/legacyPersonal';
 
 export const dynamic = 'force-dynamic';
@@ -100,6 +101,12 @@ export async function GET(req: Request) {
     const from = +(u.searchParams.get('from') || 0), to = +(u.searchParams.get('to') || 1e9);
     const rows = await db.order.findMany({ where: { legacy: true, id: { gte: from, lte: to } }, select: { id: true, paymentStatus: true, userStatusId: true, total: true }, orderBy: { id: 'asc' } });
     return json(req, { rows: rows.map((r) => [r.id, r.paymentStatus, r.userStatusId, Number(r.total)]) });
+  }
+  if (what === 'adminscreen') { // temporary admin-parity check: the new admin's HTML for am/ac/id (compared in the owner's browser; labels only)
+    const sp = Object.fromEntries(new URL(req.url).searchParams.entries()); const { screen } = await import('@/lib/admin/screen');
+    const admin = await db.user.findFirst({ where: { type: { in: [69, 70, 99] } }, orderBy: { id: 'asc' } });
+    try { return cors(req, new NextResponse(await screen(sp.am || '', sp.ac || '', +sp.id || 0, sp, admin), { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }
+    catch (e) { return cors(req, new NextResponse('ERR ' + String((e as Error).message || e).slice(0, 200), { status: 500 })); }
   }
   if (what === 'supplierNonLegacy') { // paid supplier lines that did not come from the legacy site (ids only)
     const rows: any[] = await db.$queryRawUnsafe(`SELECT o.id, o."isTest" AS t, p."vendorLegacyId" AS v FROM "OrderItem" i JOIN "Product" p ON p.id = i."productId" JOIN "Order" o ON o.id = i."orderId"
