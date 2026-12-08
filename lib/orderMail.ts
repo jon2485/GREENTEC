@@ -50,13 +50,19 @@ ${button(orderLink(o.id), digital ? 'להורדות ולפרטי ההזמנה' :
   } catch { return false; }
 }
 
+// variables in status titles/messages (legacy order-status screen): {שם פרטי} {שם משפחה} {שם מלא} {מספר הזמנה} {קישור להזמנה} {סה"כ לתשלום}
+export function fillVars(t: string, o: any, html = true) {
+  const e = html ? esc : (x: unknown) => String(x ?? '');
+  const map: Record<string, string> = { 'שם פרטי': e(o.firstName), 'שם משפחה': e(o.lastName), 'שם מלא': e(`${o.firstName || ''} ${o.lastName || ''}`.trim()), 'מספר הזמנה': e(num(o)), 'קישור להזמנה': orderLink(o.id), 'סה"כ לתשלום': e(money(o.total)), 'סה״כ לתשלום': e(money(o.total)) };
+  return String(t || '').replace(/\{([^{}]{2,20})\}/g, (m, k) => (k.trim() in map ? map[k.trim()] : m));
+}
 export async function mailStatusChange(orderId: number, statusId: number) {
   try {
     const [o, st] = await Promise.all([load(orderId), db.orderStatus.findUnique({ where: { id: statusId } })]);
     if (!o || !st || !st.sendMessage) return false;
     const track = trackingHref(o.trackingCode || '');
-    const body = `${hello(o)}<p>הסטטוס של הזמנה מספר <b dir="ltr">${esc(num(o))}</b> עודכן: <b>${esc(st.title)}</b></p>${st.message || ''}${track ? button(track, 'למעקב אחר החבילה') : ''}${button(orderLink(o.id), 'לפרטי ההזמנה')}`;
-    return await send(o, st.mailTitle || `${st.title} – הזמנה ${num(o)}`, st.title, body);
+    const body = `${hello(o)}<p>הסטטוס של הזמנה מספר <b dir="ltr">${esc(num(o))}</b> עודכן: <b>${esc(st.title)}</b></p>${fillVars(st.message || '', o)}${track ? button(track, 'למעקב אחר החבילה') : ''}${button(orderLink(o.id), 'לפרטי ההזמנה')}`;
+    return await send(o, st.mailTitle ? fillVars(st.mailTitle, o, false) : `${st.title} – הזמנה ${num(o)}`, st.title, body);
   } catch { return false; }
 }
 
