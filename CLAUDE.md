@@ -203,3 +203,21 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   own key "website"; never delete it before cutover), `GREENINVOICE_MODE` = off (default) | preview (staging: builds via
   /documents/preview, nothing issued) | live (production only; ignored when STAGING=1). Turn on live only at cutover,
   and only once the legacy site stops issuing (otherwise each order gets two invoices).
+
+## 16. Admin parity check against the legacy UPME admin (2026-12-08, owner: "everything I had there must be in the new one")
+
+- Method: every legacy menu screen + its first edit screen were fetched in the owner's logged-in browser and compared
+  (tabs, labels, form fields) with the new screen rendered by the temporary `GET /api/migrate/personal?what=adminscreen&am=&ac=&id=`
+  (uses `lib/admin/screen.ts`, the same dispatch as `/admin`). Labels only – no values leave the browser.
+- Added: shipping editor tabs (כללי / מחיר / משקלים rows / רשימת ארצות checkboxes), the 18 inactive legacy countries
+  (249 like legacy, `syncCountries()`), product רוחב/אורך/מידה/כמות באריזה גדולה/קטנה, מוצר קופה sums + checkout offer
+  (cart mode `checkout`, stored on the order as `physical`), admin "הפרופיל שלי" tabs (current-password check, repeat, image),
+  user card first/last name + groups checkbox + password repeat, bulk one-time coupon codes (`coupons/bulk`),
+  per-campaign report, order-status message variables `{שם פרטי} {שם משפחה} {שם מלא} {מספר הזמנה} {קישור להזמנה} {סה"כ לתשלום}`.
+- **Variations:** the product "וריאציות" tab now edits `Product.variantsJson` (what the storefront shows: groups, price/stock per
+  combination, paid add-ons). A combination missing in the legacy data = not for sale, and stays so. The old `ProductVariation`
+  rows are no longer edited (they never reached the storefront). "מלאי וריאציות" lists out-of-stock combinations, editable in place.
+- Deliberate differences: no permanent "מחק הכל" in the recycle bin / deleted orders (keeps order history and SEO);
+  "התחברות כמשתמש" and "כיבוי האתר" stay unbuilt without the owner's approval; GoogleShopping is one feed with settings.
+- Stock: legacy quantities change with every sale. `POST /api/migrate/personal {kind:'stock', records:[{id,q}], dry}` sets
+  `Product.quantity` from the live legacy edit pages (read in the owner's browser). Run it again at cutover.
