@@ -11,6 +11,8 @@ export async function cartView(lines?: CartLine[], couponCode?: string, shipping
   const prods = ids.length ? await db.product.findMany({ where: { id: { in: ids }, status: 1 } }) : [];
   const items = lines.map((l) => {
     const p = prods.find((x) => x.id === l.id); if (!p) return null;
+    // "מוצר קופה" (legacy): offered at the checkout for an extra price when the rest of the cart reaches a sum
+    if (l.mode === 'checkout') { const cp = (p as any).checkoutPrice; if (!(p as any).checkoutProduct || cp == null) return null; return { ...l, qty: 1, mode: 'checkout', product: p, label: 'תוספת בקופה', variant: '', unit: Number(cp), total: Number(cp), avail: null, stockProblem: '' }; }
     const opts = priceOptions(p); const o = opts.find((x) => x.key === l.mode) || opts[0];
     if (!o) return null;
     const ch = o.key === 'digital' ? { unit: o.price, label: '', stock: null } : resolveChoice(parseVariants((p as any).variantsJson), o.price, l.v, l.pr);
@@ -20,6 +22,8 @@ export async function cartView(lines?: CartLine[], couponCode?: string, shipping
     const avail = availFor(p as any, o.key, ch.stock ?? null, !!vars?.groups.length);
     return { ...l, mode: o.key, product: p, label, variant: ch.label, unit: ch.unit, total: ch.unit * l.qty, avail, stockProblem: avail === 0 ? stockMsg(0) : '' };
   }).filter(Boolean) as any[];
+  const base = items.filter((i) => i.mode !== 'checkout').reduce((a, i) => a + i.total, 0);
+  for (let k = items.length - 1; k >= 0; k--) { const i = items[k]; if (i.mode === 'checkout' && (!base || (i.product.checkoutCartSum != null && base < Number(i.product.checkoutCartSum)))) items.splice(k, 1); }
   const subtotal = items.reduce((a, i) => a + i.total, 0);
   const needsShipping = items.some((i) => i.mode !== 'digital');
   country = (country || ISRAEL).toUpperCase();

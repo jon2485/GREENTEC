@@ -14,6 +14,12 @@ export default async function Checkout({ searchParams }: { searchParams: Promise
   const u = await currentUser();
   if (!u) redirect('/login?next=/checkout');
   const v = await cartView(undefined, sp.coupon, sp.shipping ? +sp.shipping : undefined, sp.country || undefined);
+  // "מוצר קופה" (legacy): products offered here for an extra price once the cart reaches their sum
+  const base = v.items.filter((i: any) => i.mode !== 'checkout').reduce((a: number, i: any) => a + i.total, 0);
+  const inCart = new Set(v.items.map((i: any) => i.product.id));
+  const offers = base ? (await db.product.findMany({ where: { status: 1, checkoutProduct: true, checkoutPrice: { not: null } }, take: 3, orderBy: { id: 'asc' } }))
+    .filter((p: any) => !inCart.has(p.id) && (p.checkoutCartSum == null || base >= Number(p.checkoutCartSum)) && p.quantity !== 0) : [];
+  const offerBox = offers.length ? `<div class="gt-offer mb-3">${offers.map((p: any) => `<div class="d-flex align-items-center gap-3"><div class="flex-grow-1"><b>${esc(p.name)}</b><div class="small text-secondary">תוספת מיוחדת להזמנה הזו – ${money(Number(p.checkoutPrice))}</div></div><button type="button" class="btn btn-primary btn-sm" data-gt-offer="${p.id}">הוספה</button></div>`).join('')}</div>` : '';
   const countries = v.needsShipping ? (await db.country.findMany({ where: { active: true } })).filter((c) => c.code).sort((a, b) => (a.code === 'IL' ? -1 : b.code === 'IL' ? 1 : a.name.localeCompare(b.name, 'he'))) : [];
   const qs = (o: Record<string, string | number | undefined>) => { const q = new URLSearchParams(); const all = { coupon: sp.coupon, country: v.country === 'IL' ? undefined : v.country, shipping: sp.shipping, ...o }; for (const [k, x] of Object.entries(all)) if (x !== undefined && x !== '') q.set(k, String(x)); return '?' + q.toString(); };
   if (!v.items.length) redirect('/cart');
@@ -31,7 +37,7 @@ ${process.env.STAGING === '1' ? '<p class="gt-flash">סביבת בדיקה: הת
 ${card('פרטי החשבון', `<div class="row"><div class="col-6 mb-3">${inp('firstName', 'שם פרטי', true, val('firstName', fn))}</div><div class="col-6 mb-3">${inp('lastName', 'שם משפחה', false, val('lastName', ln.join(' ')))}</div></div>`)}
 ${card('פרטי קשר', `<div class="mb-3">${inp('email', 'דואר אלקטרוני', true, val('email', u.email), 'example@email.com', 'email')}</div><div>${inp('phone', 'טלפון', true, val('phone', u.phone), '050-1234567', 'tel')}</div>`)}
 ${ship}${card('הערות להזמנה', '<textarea class="form-control" name="notes" rows="3" placeholder="הערות מיוחדות (אופציונלי)"></textarea>')}
-</div><div class="col-12 col-lg-6 px-md-3"><div class="card card-summary"><div class="card-body font-heebo"><h6 class="card-title font-heebo">ההזמנה שלך</h6><div class="d-flex flex-column gap-3 items border-bottom pb-4">
+</div><div class="col-12 col-lg-6 px-md-3"><div class="card card-summary"><div class="card-body font-heebo"><h6 class="card-title font-heebo">ההזמנה שלך</h6>${offerBox}<div class="d-flex flex-column gap-3 items border-bottom pb-4">
 ${v.items.map((i: any) => `<div class="d-flex justify-content-between"><p class="mb-0">${esc(i.product.name)} <small class="text-secondary">· ${esc(i.label)}${i.qty > 1 ? ' × ' + i.qty : ''}</small></p><p class="mb-0">${money(i.total)}</p></div>`).join('')}
 <div class="d-flex justify-content-between"><p class="mb-0">משלוח</p><p class="mb-0">${!v.needsShipping ? 'ללא' : v.shipping ? money(v.shipping) : 'חינם'}</p></div>${v.discount ? `<div class="d-flex justify-content-between"><p class="mb-0">הנחה (${esc(v.coupon?.code)})</p><p class="mb-0">-${money(v.discount)}</p></div>` : ''}</div>
 <div class="d-flex justify-content-between py-4 border-bottom"><h5 class="fs-5 mb-0">סה״כ</h5><h5 class="fs-4 text-green mb-0">${money(v.total)}</h5></div>

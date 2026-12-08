@@ -38,6 +38,7 @@ async function main() {
     await syncGaEvents();
     await syncVendorUsers();
     await syncShippingWeights();
+    await syncCountries();
     await trashDeadProducts();
     return;
   }
@@ -117,7 +118,7 @@ async function main() {
   }
   await ensureAdmin();
   await syncLegacyCatalog();
-  await syncHiddenProducts(); await syncHomeFlags(); await syncSupplierLinks(); await syncNames(); await syncVariants(); await syncPrices(); await syncPrices2(); await restorePrices3(); await syncStockLive(); await syncReleaseYear(); await syncGaEvents(); await syncVendorUsers(); await syncShippingWeights(); await trashDeadProducts();
+  await syncHiddenProducts(); await syncHomeFlags(); await syncSupplierLinks(); await syncNames(); await syncVariants(); await syncPrices(); await syncPrices2(); await restorePrices3(); await syncStockLive(); await syncReleaseYear(); await syncGaEvents(); await syncVendorUsers(); await syncShippingWeights(); await syncCountries(); await trashDeadProducts();
   console.log('[seed] done:', products.length, 'products');
 }
 
@@ -371,6 +372,16 @@ const LEGACY_SHIPPING_WEIGHTS = {
   1: [{ from: 0, upTo: 0.05, price: 12 }, { from: 0.05, upTo: 0.2, price: 14 }, { from: 0.2, upTo: 0.5, price: 15 }, { from: 0.5, upTo: 2, price: 20 }],
   2: [{ from: 0, upTo: 0.1, price: 60 }, { from: 0.1, upTo: 0.5, price: 80 }, { from: 0.5, upTo: 1, price: 120 }, { from: 1, upTo: 2, price: 180 }, { from: 2, upTo: 4, price: 250 }],
 };
+// the legacy "רשימת ארצות" has 250 countries (231 active); the first seed missed 18 inactive ones and spelled 2 differently
+const LEGACY_EXTRA_COUNTRIES = [['AE', 'איחוד האמירויות הערביות'], ['HM', 'איי הרד ומקדונלד'], ['IR', 'איראן'], ['DZ', 'אלג׳יריה'], ['BH', 'בחריין'], ['SS', 'דרום סודן'], ['BV', 'האי בובה'], ['PS', 'השטחים הפלסטיניים'], ['KW', 'כווית'], ['LB', 'לבנון'], ['LY', 'לוב'], ['SD', 'סודן'], ['SY', 'סוריה'], ['IQ', 'עיראק'], ['SA', 'ערב הסעודית'], ['PK', 'פקיסטן'], ['QA', 'קטאר'], ['YE', 'תימן']];
+async function syncCountries() {
+  try {
+    await db.country.updateMany({ where: { name: 'בוטסואנה' }, data: { name: 'בוצוואנה' } });
+    await db.country.updateMany({ where: { name: 'סיירה לאון' }, data: { name: 'סיירה לאונה' } });
+    for (const [code, name] of LEGACY_EXTRA_COUNTRIES) if (!(await db.country.findFirst({ where: { OR: [{ name }, { code }] } }))) await db.country.create({ data: { code, name, active: false } });
+  } catch (e) { console.error('syncCountries', String(e).slice(0, 120)); }
+}
+
 async function syncShippingWeights() {
   for (const [id, tiers] of Object.entries(LEGACY_SHIPPING_WEIGHTS)) {
     await db.shippingMethod.updateMany({ where: { id: Number(id), weights: '[]' }, data: { weights: JSON.stringify(tiers) } }).catch(() => {});

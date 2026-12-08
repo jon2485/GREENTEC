@@ -12,11 +12,12 @@ export async function POST(req: Request) {
   const p = await db.product.findUnique({ where: { id: +id } });
   if (!p || p.status !== 1) return NextResponse.json({ error: 'not found' }, { status: 404 });
   const offered = priceOptions(p).map((o) => o.key) as string[];
+  if ((p as any).checkoutProduct && (p as any).checkoutPrice != null) offered.push('checkout');
   const m = mode || offered[0] || 'physical';
   if (!offered.includes(m)) return NextResponse.json({ error: 'mode', message: 'אפשרות הרכישה אינה קיימת במוצר זה' }, { status: 400 });
   const vk = v ? String(v) : undefined; const prs = pr ? String(pr) : undefined;
   // products with sizes/colours/add-ons: a valid choice is required (same as the live site)
-  if (m !== 'digital') {
+  if (m !== 'digital' && m !== 'checkout') {
     const vars = parseVariants(p.variantsJson);
     if (vars) {
       const o = priceOptions(p).find((x) => x.key === m) || priceOptions(p)[0];
@@ -33,12 +34,12 @@ export async function POST(req: Request) {
   {
     const vars = parseVariants(p.variantsJson); const hasG = !!vars?.groups.length;
     const o = priceOptions(p).find((x) => x.key === m) || priceOptions(p)[0];
-    const ch = m === 'digital' ? null : resolveChoice(vars, o?.price || 0, vk, prs);
+    const ch = m === 'digital' || m === 'checkout' ? null : resolveChoice(vars, o?.price || 0, vk, prs);
     const avail = availFor(p, m, ch?.stock ?? null, hasG);
     if (avail === 0 && q > 0) return NextResponse.json({ error: 'stock', message: stockMsg(0) }, { status: 409 });
   }
-  if (ex) ex.qty = set ? q : Math.min(99, ex.qty + q); else if (q) lines.push({ id: p.id, mode: m, qty: q, ...(vk ? { v: vk } : {}), ...(prs ? { pr: prs } : {}) });
-  const next = m === 'digital' ? lines.map((l) => (l.id === p.id && l.mode === 'digital' ? { ...l, qty: 1 } : l)) : lines;
+  if (ex) ex.qty = set ? q : Math.min(99, ex.qty + q); else if (q) lines.push({ id: p.id, mode: m as any, qty: m === 'checkout' ? 1 : q, ...(vk ? { v: vk } : {}), ...(prs ? { pr: prs } : {}) });
+  const next = m === 'digital' || m === 'checkout' ? lines.map((l) => (l.id === p.id && l.mode === m ? { ...l, qty: 1 } : l)) : lines;
   const clean = next.filter((l) => l.qty > 0);
   await saveCart(clean); return NextResponse.json({ count: count(clean) });
 }

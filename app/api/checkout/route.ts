@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     shippingMethodId: v.method?.id ?? null, shippingPrice: v.shipping, couponCode: v.coupon?.code || '', discount: v.discount, total: v.total,
     firstName: g('firstName'), lastName: g('lastName'), email: g('email'), phone: g('phone'), address: g('address'), city: g('city'), zip: g('zip'), ...(cname ? { country: cname } : {}), notes: g('notes'),
     ip: req.headers.get('x-forwarded-for') || '', userAgent: req.headers.get('user-agent') || '', isTest: process.env.STAGING === '1',
-    items: { create: v.items.map((i: any) => ({ productId: i.product.id, name: (i.variant ? `${i.product.name} (${i.variant})` : i.product.name) + (i.mode === 'link' ? ` – ${i.label}` : ''), sku: i.product.sku || String(i.product.id), mode: i.mode, quantity: i.qty, origPrice: i.unit, price: i.unit })) },
+    items: { create: v.items.map((i: any) => ({ productId: i.product.id, name: (i.variant ? `${i.product.name} (${i.variant})` : i.product.name) + (i.mode === 'link' ? ` – ${i.label}` : ''), sku: i.product.sku || String(i.product.id), mode: i.mode === 'checkout' ? 'physical' : i.mode, quantity: i.qty, origPrice: i.unit, price: i.unit })) },
   } });
   // the cart stays until the order is paid (card / PayPal return); owner 2026-12-06: never empty it before payment
   return NextResponse.redirect(new URL(`/pay/${order.id}`, publicOrigin(req)), 303);

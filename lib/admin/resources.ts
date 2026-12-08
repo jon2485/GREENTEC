@@ -2,7 +2,7 @@
 import { db } from '@/lib/db';
 import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, fImage, seoFields, tabs, shekel, dt, pager, type Opt, keepUnchanged } from './ui';
 
-export type Field = { name: string; label: string; type: 'text' | 'textarea' | 'html' | 'int' | 'money' | 'bool' | 'select' | 'date' | 'image' | 'json'; options?: Opt[]; required?: boolean; help?: string; tab?: string };
+export type Field = { name: string; label: string; type: 'text' | 'textarea' | 'html' | 'int' | 'money' | 'bool' | 'select' | 'date' | 'image' | 'json' | 'tiers' | 'countries'; options?: Opt[]; required?: boolean; help?: string; tab?: string };
 export type Col = { name: string; label: string; fmt?: (v: any, row: any) => string };
 export type Resource = {
   am: string; ac: string; editAc: string; model: string; title: string; singular: string;
@@ -53,7 +53,7 @@ export const RESOURCES: Resource[] = [
     fields: [{ name: 'name', label: 'שם', type: 'text', required: true }, { name: 'kind', label: 'סוג', type: 'select', options: [['text', 'טקסט'], ['textarea', 'טקסט רחב'], ['number', 'מספר'], ['select', 'בחירה'], ['multi', 'בחירה מרובה'], ['image', 'תמונה'], ['file', 'קובץ'], ['checkbox', 'תיבת סימון'], ['date', 'תאריך'], ['hidden', 'hidden']] }], creatable: true, deletable: true },
   { am: 'shipping', ac: 'manage', editAc: 'edit', model: 'shippingMethod', title: 'ניהול משלוחים', singular: 'שיטת משלוח', orderBy: { sort: 'asc' },
     cols: [{ name: 'id', label: 'ID' }, { name: 'name', label: 'שם' }, { name: 'price', label: 'מחיר', fmt: shekel }, { name: 'freeFrom', label: 'חינם', fmt: (v) => (v != null ? 'מעל ' + shekel(v) : '') }, { name: 'active', label: 'סטטוס', fmt: yes }],
-    fields: [{ name: 'name', label: 'שם', type: 'text', required: true }, { name: 'price', label: 'מחיר', type: 'money' }, { name: 'freeFrom', label: 'סכום למשלוח חינם', type: 'money' }, { name: 'groupPrice', label: 'מחיר לקבוצת "משתמשים שרכשו"', type: 'money' }, { name: 'content', label: 'תוכן', type: 'html' }, { name: 'weights', label: 'משקלים (JSON: [{"upTo":1,"price":25}])', type: 'json' }, { name: 'countries', label: 'ארצות (מופרדות בפסיק)', type: 'textarea' }, { name: 'sort', label: 'סדר', type: 'int' }, { name: 'active', label: 'פעיל', type: 'bool' }], creatable: true, deletable: true, defaults: { active: true } },
+    fields: [{ name: 'name', label: 'שם', type: 'text', required: true }, { name: 'price', label: 'מחיר', type: 'money', tab: 'מחיר' }, { name: 'freeFrom', label: 'חינם מעל (סכום סל)', type: 'money', tab: 'מחיר' }, { name: 'groupPrice', label: 'מחיר לקבוצת "משתמשים שרכשו"', type: 'money', tab: 'מחיר' }, { name: 'content', label: 'תוכן', type: 'html' }, { name: 'sort', label: 'סדר', type: 'int' }, { name: 'active', label: 'פעיל', type: 'bool' }, { name: 'weights', label: 'משקלים', type: 'tiers', tab: 'משקלים', help: 'כשלשיטה אין מחיר קבוע, המחיר נקבע לפי משקל המשלוח (ק״ג): השורה הראשונה שה"עד משקל" שלה גדול או שווה למשקל.' }, { name: 'countries', label: 'רשימת ארצות', type: 'countries', tab: 'רשימת ארצות', help: 'השיטה מוצעת רק בארצות המסומנות. בלי סימון = בכל הארצות.' }], creatable: true, deletable: true, defaults: { active: true } },
   { am: 'PermanentRedirect', ac: 'list', editAc: 'edit', model: 'redirect', title: 'הפניות 301', singular: 'הפניה', orderBy: { id: 'asc' }, search: ['from', 'to'],
     cols: [{ name: 'id', label: 'ID' }, { name: 'from', label: 'מ', fmt: (v) => `<span dir="ltr">${esc(v)}</span>` }, { name: 'to', label: 'עד', fmt: (v) => `<span dir="ltr">${esc(v)}</span>` }],
     fields: [{ name: 'from', label: 'מ (נתיב, לדוגמה /old-page)', type: 'text', required: true }, { name: 'to', label: 'עד', type: 'text', required: true }], creatable: true, deletable: true },
@@ -64,9 +64,12 @@ export const RESOURCES: Resource[] = [
 ];
 export const findResource = (am: string, ac: string) => RESOURCES.find((r) => r.am === am && (r.ac === ac || r.editAc === ac) && r.fields.length);
 
-export function renderField(f: Field, v: any, folder: string) {
+const tierRow = (t: { upTo?: any; price?: any }) => `<div class="d-flex gap-2 align-items-center mb-2" data-row><input type="number" step="0.001" min="0" class="form-control form-control-sm" name="w_upto" value="${t.upTo ?? ''}" placeholder="עד משקל (ק״ג)" style="max-width:180px"><input type="number" step="0.01" min="0" class="form-control form-control-sm" name="w_price" value="${t.price ?? ''}" placeholder="מחיר (₪)" style="max-width:160px"><button type="button" class="btn btn-sm btn-light-danger" data-remove-row>הסרה</button></div>`;
+export function renderField(f: Field, v: any, folder: string, ctx: { countries?: { code: string; name: string }[] } = {}) {
   const help = f.help ? `<div class="form-text mt-n2 mb-3">${f.help}</div>` : '';
   switch (f.type) {
+    case 'tiers': { let a: any[] = []; try { a = JSON.parse(v || '[]'); } catch {} return `<input type="hidden" name="${f.name}" value="__tiers"><label class="form-label">${f.label}</label>${help}<div data-rows="tiers">${(Array.isArray(a) ? a : []).map(tierRow).join('')}</div><template data-tpl="tiers">${tierRow({})}</template><button type="button" class="btn btn-sm btn-light mb-3" data-add-row="tiers">+ שורה</button>`; }
+    case 'countries': { const sel = new Set(String(v || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean)); const list = ctx.countries || []; return `<input type="hidden" name="${f.name}" value="__countries"><label class="form-label">${f.label}</label>${help}<label class="form-check mb-2"><input type="checkbox" class="form-check-input" data-check-all="${f.name}_c"> <b>בחר הכל</b></label><div class="adm-checklist adm-checklist-wide">${list.map((c) => { const code = (c.code || c.name).toUpperCase(); return `<label class="form-check"><input class="form-check-input" type="checkbox" name="${f.name}_c" value="${esc(c.code || c.name)}"${sel.has(code) || (code === 'IL' && sel.has('ישראל')) ? ' checked' : ''}> ${esc(c.name)}</label>`; }).join('')}</div>`; }
     case 'textarea': return fArea(f.name, f.label, v, 4) + help;
     case 'json': return fArea(f.name, f.label, v, 4) + help;
     case 'html': return fArea(f.name, f.label, v, 12, true) + help;
@@ -88,6 +91,7 @@ export function coerce(f: Field, raw: FormDataEntryValue | null) {
     case 'money': return s ? Number(s) : null;
     case 'date': return s ? new Date(s) : null;
     case 'json': { if (!s) return '[]'; JSON.parse(s); return s; }
+    case 'tiers': case 'countries': return s ?? ''; // read from the row inputs in saveResource
     default: return s ?? '';
   }
 }
@@ -102,7 +106,7 @@ export async function listScreen(r: Resource, sp: Record<string, string>) {
   const search = r.search ? `<form method="get" action="/admin" class="d-flex gap-2 mb-3"><input type="hidden" name="am" value="${r.am}"><input type="hidden" name="ac" value="${r.ac}"><input class="form-control form-control-sm" style="max-width:280px" name="q" value="${esc(sp.q || '')}" placeholder="חיפוש..."><button class="btn btn-sm btn-primary">חיפוש</button></form>` : '';
   const body = search + table([...r.cols.map((c) => c.label), 'פעולות'], rows.map((row: any) => [
     ...r.cols.map((c) => (c.fmt ? c.fmt(row[c.name], row) : esc(row[c.name]))),
-    `<div class="d-flex gap-1 flex-wrap">${btn(A(r.am, r.editAc, { id: row.id }), 'עריכה', 'btn-light-primary')}${r.viewUrl ? btn(r.viewUrl(row), 'צפייה', 'btn-light') : ''}${r.deletable ? actBtn(AJ(r.am, 'delete_' + r.model, row.id), 'הסרה', 'להסיר את הרשומה?') : ''}</div>`,
+    `<div class="d-flex gap-1 flex-wrap">${btn(A(r.am, r.editAc, { id: row.id }), 'עריכה', 'btn-light-primary')}${r.viewUrl ? btn(r.viewUrl(row), 'צפייה', 'btn-light') : ''}${r.model === 'campaign' ? btn(A('campaigns', 'statistics', { id: row.id }), 'דו"חות', 'btn-light') : ''}${r.deletable ? actBtn(AJ(r.am, 'delete_' + r.model, row.id), 'הסרה', 'להסיר את הרשומה?') : ''}</div>`,
   ])) + pager(A(r.am, r.ac, { q: sp.q }), page, Math.ceil(total / per), total);
   const reorder = r.model === 'orderStatus' ? btn(A('orders', 'reorder_status'), 'סידור מחדש', 'btn-light') : '';
   return card(r.title, body, reorder + (r.creatable ? btn(A(r.am, r.editAc, { id: 0 }), 'הוספת ' + r.singular) : ''));
@@ -112,13 +116,14 @@ export async function editScreen(r: Resource, id: number) {
   const row = id ? await M(r.model).findUnique({ where: { id } }) : { ...(r.defaults || {}) };
   if (id && !row) return card(r.singular, '<p>הרשומה לא נמצאה.</p>');
   const folder = `media/${r.model}`;
+  const ctx = r.fields.some((f) => f.type === 'countries') ? { countries: await db.country.findMany({ orderBy: { name: 'asc' }, select: { code: true, name: true } }) } : {};
   let inner = (r.manualId && !id ? fText('id', 'מזהה (ID)', '', 'number', 'required') : '');
   if (r.fields.some((f) => f.tab)) {
     const order: string[] = ['כללי']; for (const f of r.fields) if (f.tab && !order.includes(f.tab)) order.push(f.tab);
     if (r.seo) order.splice(r.model === 'article' ? order.length : 1, 0, 'SEO'); // pages: כללי, SEO, …; articles: …, SEO last
-    inner += tabs('res', order.map((t, i) => [`t${i}`, t, t === 'SEO' ? seoFields(row) : r.fields.filter((f) => (f.tab || 'כללי') === t).map((f) => renderField(f, row[f.name], folder)).join('')] as [string, string, string]));
+    inner += tabs('res', order.map((t, i) => [`t${i}`, t, t === 'SEO' ? seoFields(row) : r.fields.filter((f) => (f.tab || 'כללי') === t).map((f) => renderField(f, row[f.name], folder, ctx)).join('')] as [string, string, string]));
   } else {
-    inner += r.fields.map((f) => renderField(f, row[f.name], folder)).join('');
+    inner += r.fields.map((f) => renderField(f, row[f.name], folder, ctx)).join('');
     if (r.seo) inner += `<h5 class="mt-4 mb-3 border-top pt-3">SEO</h5>` + seoFields(row);
   }
   const tools = btn(A(r.am, r.ac), 'חזרה לרשימה', 'btn-light') + (id && r.viewUrl ? btn(r.viewUrl(row), 'צפייה באתר', 'btn-light') : '');
@@ -129,6 +134,10 @@ export async function saveResource(r: Resource, id: number, f: FormData) {
   const data: any = {};
   // a switch posts a hidden "0" and, when on, a "1" with the same name: the field is on if any value is "1"
   for (const fl of r.fields) { if (f.has(fl.name)) data[fl.name] = fl.type === 'bool' ? f.getAll(fl.name).map(String).includes('1') : coerce(fl, f.get(fl.name)); }
+  for (const fl of r.fields) {
+    if (fl.type === 'tiers' && f.has(fl.name)) { const u = f.getAll('w_upto').map(String), pr = f.getAll('w_price').map(String); data[fl.name] = JSON.stringify(u.map((x, i) => ({ x: x.trim(), p: (pr[i] || '').trim() })).filter((t) => t.x !== '' && t.p !== '' && Number(t.x) > 0 && Number(t.p) >= 0).map((t) => ({ upTo: Number(t.x), price: Number(t.p) })).sort((a, b) => a.upTo - b.upTo)); }
+    if (fl.type === 'countries' && f.has(fl.name)) data[fl.name] = f.getAll(fl.name + '_c').map(String).join(',');
+  }
   if (r.seo) for (const k of seoKeys) if (f.has(k)) data[k] = String(f.get(k) || '');
   for (const fl of r.fields) if (fl.required && !data[fl.name]) return { status: 'error', message: `השדה "${fl.label}" הוא חובה` };
   if (id) { await M(r.model).update({ where: { id }, data: keepUnchanged(await M(r.model).findUnique({ where: { id } }), data) }); return { status: 'success', message: 'נשמר בהצלחה' }; }

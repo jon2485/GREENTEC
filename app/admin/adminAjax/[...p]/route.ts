@@ -96,9 +96,26 @@ async function handle(mod: string, action: string, id: number, f: FormData, url:
     case 'user/add_credit': { const amount = Number(f.get('amount')); if (!amount) return err('סכום חובה'); await db.credit.create({ data: { userId: id, amount, orderId: Number(f.get('orderId')) || null, note: String(f.get('note') || '') } }); return ok('הזיכוי נוסף', { reload: true }); }
     case 'user/add_grant': { for (const pid of P.ids(f.get('products'))) await db.downloadGrant.upsert({ where: { userId_productId: { userId: id, productId: pid } }, create: { userId: id, productId: pid }, update: {} }); return ok('ההרשאה ניתנה', { reload: true }); }
     case 'user/remove_grant': await db.downloadGrant.delete({ where: { id } }); return ok('ההרשאה בוטלה', { reload: true });
+    case 'coupons/bulk': {
+      const n = Math.min(2000, Math.max(1, Math.trunc(+String(f.get('quantity') || 0)))); const len = Math.min(20, Math.max(4, Math.trunc(+String(f.get('length') || 8))));
+      const pre = String(f.get('pre') || '').trim().toUpperCase(); const kind = ['percent', 'amount', 'free_shipping'].includes(String(f.get('kind'))) ? String(f.get('kind')) : 'percent';
+      const amount = Number(f.get('amount') || 0); const exp = String(f.get('expiry') || ''); const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const { randomInt } = await import('node:crypto'); const codes = new Set<string>();
+      while (codes.size < n) codes.add(pre + Array.from({ length: len }, () => ABC[randomInt(ABC.length)]).join(''));
+      const r = await db.coupon.createMany({ data: [...codes].map((code) => ({ code, kind, amount, maxUses: 1, active: true, ...(exp ? { expiresAt: new Date(exp + 'T23:59:59+02:00') } : {}) })), skipDuplicates: true });
+      return ok(`נוצרו ${r.count} קודים`, { reload: true });
+    }
     case 'admin/profile': {
-      const data: any = { name: String(f.get('name') || ''), email: String(f.get('email') || user.email).toLowerCase() };
-      const pw = String(f.get('password') || ''); if (pw) { if (pw.length < 8) return err('סיסמה – לפחות 8 תווים'); data.passwordHash = hashPassword(pw); }
+      const name = f.has('firstName') ? `${String(f.get('firstName') || '').trim()} ${String(f.get('lastName') || '').trim()}`.trim() : String(f.get('name') || '');
+      const data: any = { name, email: String(f.get('email') || user.email).trim().toLowerCase(), ...(f.has('avatar') ? { avatar: String(f.get('avatar') || '') } : {}) };
+      const pw = String(f.get('password') || '');
+      if (pw) {
+        if (pw.length < 8) return err('סיסמה – לפחות 8 תווים');
+        if (f.has('password2') && pw !== String(f.get('password2') || '')) return err('הסיסמה החדשה ואימות הסיסמה אינם זהים');
+        if (user.passwordHash && !verifyPassword(String(f.get('oldPassword') || ''), user.passwordHash)) return err('הסיסמה העדכנית שגויה');
+        data.passwordHash = hashPassword(pw);
+      }
+      if (data.email !== user.email && (await db.user.findUnique({ where: { email: data.email } }))) return err('כתובת המייל כבר רשומה למשתמש אחר');
       await db.user.update({ where: { id: user.id }, data }); return ok('הפרופיל עודכן');
     }
     // content / system

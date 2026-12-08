@@ -6,6 +6,16 @@ import * as O from '@/lib/admin/orders';
 import * as C from '@/lib/admin/content';
 import { legacyImportScreen } from '@/lib/admin/legacyImport';
 
+// "קודים" (legacy coupon screen): create many one-time codes at once
+const couponBulkForm = () => card('יצירת קודים בכמות', `<form data-ajax action="/admin/adminAjax/coupons/bulk"><div class="row g-2 align-items-end">
+<div class="col-6 col-md-2"><label class="form-label">כמות</label><input class="form-control" type="number" name="quantity" min="1" max="2000" required></div>
+<div class="col-6 col-md-2"><label class="form-label">אורך</label><input class="form-control" type="number" name="length" min="4" max="20" value="8" required></div>
+<div class="col-6 col-md-2"><label class="form-label">תחילית</label><input class="form-control" name="pre" dir="ltr"></div>
+<div class="col-6 col-md-2"><label class="form-label">סוג</label><select class="form-select" name="kind"><option value="percent">אחוזים מהסל</option><option value="amount">סכום קבוע (₪)</option><option value="free_shipping">משלוח חינם</option></select></div>
+<div class="col-6 col-md-2"><label class="form-label">ערך</label><input class="form-control" type="number" step="0.01" name="amount"></div>
+<div class="col-6 col-md-2"><label class="form-label">תפוגה</label><input class="form-control" type="date" name="expiry"></div>
+</div><p class="form-text">כל קוד חד־פעמי (שימוש אחד). הקודים נוצרים פעילים ומופיעים ברשימה למעלה.</p><button class="btn btn-primary">יצירת קודים</button></form>`);
+
 export async function screen(am: string, ac: string, id: number, sp: Record<string, string>, user: any): Promise<string> {
   const k = `${am}/${ac}`;
   switch (k) {
@@ -39,7 +49,7 @@ export async function screen(am: string, ac: string, id: number, sp: Record<stri
     case 'wishlist/w_statistics': return O.reportWishlist();
     case 'ProductsDigitalDownloads/pdd_statistics': return O.reportDigital(sp) as Promise<string>;
     case 'userwatch/products_statistics': return O.reportProducts();
-    case 'campaigns/statistics': return O.reportCampaigns();
+    case 'campaigns/statistics': return O.reportCampaigns(sp);
     case 'reports/google_searches': return C.googleSearches();
     case 'menus/manage': return C.menusManage();
     case 'menus/items': return C.menuItems(id);
@@ -61,7 +71,7 @@ export async function screen(am: string, ac: string, id: number, sp: Record<stri
   if (rc) return editScreen(rc, 0);
   const r = findResource(am, ac);
   if (r) {
-    if (ac === r.ac) return listScreen(r, sp);
+    if (ac === r.ac) return (await listScreen(r, sp)) + (r.model === 'coupon' ? couponBulkForm() : '');
     let html = await editScreen(r, id);
     if (r.model === 'supplier' && id) html += `<div class="mb-4"><a class="btn btn-light-primary" href="${A('ProductSuppliers', 'items', { id })}">מוצרי היצרן · סידור ונעיצה</a></div>`;
     return html;

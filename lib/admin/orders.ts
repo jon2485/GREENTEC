@@ -4,7 +4,7 @@ import { israelDay } from '../tz';
 import { db } from '@/lib/db';
 import { grantForOrder, completeOrder } from '@/lib/orders';
 import { hashPassword } from '@/lib/auth';
-import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, filterBar, fcol, fcolSel, pager, badge, dt, shekel, num, type Opt } from './ui';
+import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, fImage, tabs, filterBar, fcol, fcolSel, pager, badge, dt, shekel, num, type Opt } from './ui';
 import { PAY_STATUS, PAY_METHODS, USER_TYPES } from './menu';
 import { vendorUsers as listVendors, vendorSales, hasVendorProducts, VENDOR_TYPES, dmyhm } from '@/lib/vendors';
 import { ids } from './products';
@@ -36,7 +36,7 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
     fcol('from', 'מתאריך', sp.from, 'date') + fcol('to', 'עד תאריך', sp.to, 'date'));
   const qs = Object.fromEntries(Object.entries(sp).filter(([k]) => !['page', 'am', 'ac'].includes(k)));
   const shipName = (id: number | null) => ships.find((s) => s.id === id)?.name || '';
-  const list = table([deleted ? '' : '<input type="checkbox" class="form-check-input" data-check-all>', 'ID', 'מספר הזמנה', 'שם מלא', 'תאריך יצירה', 'סה"כ לתשלום', 'שיטת תשלום', 'משלוחים', 'מצב תשלום', 'מצב הזמנה', 'עיר', 'טלפון', 'פעולות'], rows.map((o) => [
+  const list = table([deleted ? '' : '<input type="checkbox" class="form-check-input" data-check-all title="בחר הכל" aria-label="בחר הכל">', 'ID', 'מספר הזמנה', 'שם מלא', 'תאריך יצירה', 'סה"כ לתשלום', 'שיטת תשלום', 'משלוחים', 'מצב תשלום', 'מצב הזמנה', 'עיר', 'טלפון', 'פעולות'], rows.map((o) => [
     deleted ? '' : `<input type="checkbox" class="form-check-input" name="sel" value="${o.id}" form="bulkForm">`, `<a href="${A('orders', 'view', { id: o.id })}">${o.id}</a>`, `<a href="${A('orders', 'view', { id: o.id })}">${esc(o.orderNumber || String(o.id))}</a>${o.isTest ? ' ' + badge('בדיקה', 'info') : ''}`,
     esc(`${o.firstName} ${o.lastName}`), dt(o.createdAt), shekel(o.total), methodLabel(o.paymentMethod), esc(shipName(o.shippingMethodId)),
     badge(payLabel(o.paymentStatus), payColor[o.paymentStatus] || 'secondary'), esc(statuses.find((s) => s.id === o.userStatusId)?.title || ''), esc(o.city), `<span dir="ltr">${esc(o.phone)}</span>`,
@@ -188,7 +188,13 @@ export async function userSave(id: number, f: FormData) {
   const u = await db.user.create({ data }); return { status: 'success', message: 'המשתמש נוצר', redirect: A('user', 'edit_user', { id: u.id }) };
 }
 export const createUser = () => card('הוספת משתמש', form(AJ('user', 'save', 0), fText('email', 'מייל', '', 'email', 'required') + fText('password', 'סיסמה', '', 'password', 'required autocomplete="new-password"') + fSelect('type', 'סוג', 0, USER_TYPES) + fText('name', 'שם') + '<input type="hidden" name="active" value="1">'));
-export const profile = (u: any) => card('הפרופיל שלי', form(AJ('admin', 'profile'), fText('email', 'מייל', u.email, 'email') + fText('name', 'שם', u.name) + fText('password', 'סיסמה חדשה (ריק = ללא שינוי)', '', 'password', 'autocomplete="new-password"')));
+export const profile = (u: any) => { // as the legacy "הפרופיל שלי": מידע אישי · שינוי סיסמא · תמונה
+  const [first, ...rest] = String(u.name || '').trim().split(/\s+/);
+  const personal = fText('email', 'שם משתמש (כתובת מייל)', u.email, 'email', 'required') + `<div class="row"><div class="col-md-6">${fText('firstName', 'שם פרטי', first || '')}</div><div class="col-md-6">${fText('lastName', 'שם משפחה', rest.join(' '))}</div></div>`;
+  const pw = fText('oldPassword', 'סיסמא עדכנית', '', 'password', 'autocomplete="current-password"') + fText('password', 'סיסמא חדשה', '', 'password', 'autocomplete="new-password"') + fText('password2', 'סיסמא חדשה (שוב)', '', 'password', 'autocomplete="new-password"') + '<div class="form-text mt-n2 mb-3">להשארת הסיסמה הקיימת – להשאיר ריק.</div>';
+  const img = fImage('avatar', 'תמונה', u.avatar || '', `media/admins/${u.id}`);
+  return card('הפרופיל שלי', form(AJ('admin', 'profile'), tabs('prof', [['p1', 'מידע אישי', personal], ['p2', 'שינוי סיסמא', pw], ['p3', 'תמונה', img]])));
+};
 
 // ---------- דוחות ----------
 // A46 – same as the legacy report: every PAID line of a digital album (download / album + download) of a manufacturer
@@ -274,8 +280,8 @@ export async function reportUserOrders(sp: Record<string, string>) {
     table(['ID', 'משתמש', 'הרשמה', 'גלישה אחרונה', 'הזמנות', 'הזמנה אחרונה'], rows.map((u) => [String(u.id), `<a href="${A('user', 'edit_user', { id: u.id })}">${esc(u.name || u.email)}</a>`, dt(u.createdAt, false), dt(u.lastSeen), String(u._count.orders), dt(u.orders[0]?.createdAt, false)])) +
     pager(A('user', 'orders_reports', qs), page, Math.ceil(all.length / per), all.length));
 }
-export async function reportCampaigns() {
-  const camps = await db.campaign.findMany();
+export async function reportCampaigns(sp: Record<string, string> = {}) {
+  const camps = await db.campaign.findMany(sp.id ? { where: { id: +sp.id } } : undefined);
   const rows: string[][] = [];
   for (const c of camps) { if (!c.code) continue; const os = await db.order.findMany({ where: { landingPage: { contains: c.code }, paymentStatus: 'completed' }, take: 200, orderBy: { id: 'desc' } }); for (const o of os) rows.push([esc(c.name), `<a href="${A('orders', 'view', { id: o.id })}">${o.id}</a>`, dt(o.paidAt), shekel(o.total)]); }
   return card('סטטיסטיקה', `<p class="small text-muted">הזמנות ששולמו שעמוד הנחיתה שלהן מכיל את קוד הקמפיין.</p>` + table(['קמפיינים', 'מספר הזמנה', 'תאריך תשלום', 'סה"כ לתשלום'], rows));

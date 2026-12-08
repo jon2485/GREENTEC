@@ -172,3 +172,11 @@ document.addEventListener('click', function (e) {
   function upd() { var c = box.querySelector('input[name="paymentMethod"]:checked'); if (btn && c && t[c.value]) btn.textContent = t[c.value]; }
   box.addEventListener('change', upd); upd();
 })();
+
+// checkout: "מוצר קופה" offer – add at the special price and reload the summary
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-gt-offer]'); if (!b) return;
+  b.disabled = true;
+  fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: +b.getAttribute('data-gt-offer'), mode: 'checkout' }) })
+    .then(function () { location.reload(); }).catch(function () { b.disabled = false; });
+});

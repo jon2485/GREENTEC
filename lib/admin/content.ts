@@ -113,7 +113,7 @@ export async function designHomeSave(f: FormData) {
 // ---------- A36 רשימת ארצות ----------
 export async function countries() {
   const rows = await db.country.findMany({ orderBy: { name: 'asc' } });
-  return card(`רשימת ארצות (${rows.length})`, `<form data-ajax action="${AJ('shipping', 'save_countries')}"><div class="adm-checklist adm-checklist-wide">${rows.map((c) => `<label class="form-check"><input type="hidden" name="cid" value="${c.id}"><input class="form-check-input" type="checkbox" name="active" value="${c.id}"${c.active ? ' checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>${fArea('add', 'הוספת ארצות (שורה לכל ארץ)', '', 3)}<div class="adm-savebar"><button class="btn btn-primary">שמירה</button></div></form>`);
+  return card(`רשימת ארצות (${rows.length})`, `<form data-ajax action="${AJ('shipping', 'save_countries')}"><label class="form-check mb-2"><input type="checkbox" class="form-check-input" data-check-all="active"> <b>בחר הכל</b></label><div class="adm-checklist adm-checklist-wide">${rows.map((c) => `<label class="form-check"><input type="hidden" name="cid" value="${c.id}"><input class="form-check-input" type="checkbox" name="active" value="${c.id}"${c.active ? ' checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>${fArea('add', 'הוספת ארצות (שורה לכל ארץ)', '', 3)}<div class="adm-savebar"><button class="btn btn-primary">שמירה</button></div></form>`);
 }
 export async function countriesSave(f: FormData) {
   const act = new Set(f.getAll('active').map(Number)); const all = f.getAll('cid').map(Number);

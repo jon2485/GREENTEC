@@ -42,6 +42,13 @@ model Product {
   showHome        Boolean   @default(false)
   releaseYear     Int?
   depth           String    @default("")
+  width           String    @default("") // רוחב הפריט
+  length          String    @default("") // אורך הפריט
+  size            String    @default("") // מידה
+  packLarge       String    @default("") // כמות באריזה גדולה
+  packSmall       String    @default("") // כמות באריזה קטנה
+  checkoutCartSum Decimal?  @db.Decimal(10, 2) // מוצר קופה: מוצע בקופה כשסכום הסל מעל
+  checkoutPrice   Decimal?  @db.Decimal(10, 2) // מוצר קופה: בתוספת מחיר
   // קבצים דיגיטליים
   digitalFile     String    @default("")
   sampleFile      String    @default("")
@@ -261,6 +268,7 @@ model User {
   groups       String   @default("") // e.g. "1" = משתמשים שרכשו
   birthday     String   @default("")
   note         String   @default("")
+  avatar       String   @default("") // admin "הפרופיל שלי" → תמונה
   lastSeen     DateTime?
   createdAt    DateTime @default(now())
   orders       Order[]
