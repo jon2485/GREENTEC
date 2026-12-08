@@ -72,3 +72,44 @@ test.describe('התאמה לניהול הישן', () => {
     } finally { await db.product.update({ where: { id: offer!.id }, data: { checkoutProduct: before.checkoutProduct, checkoutCartSum: before.checkoutCartSum, checkoutPrice: before.checkoutPrice } }); }
   });
 });
+
+test.describe('וריאציות – העורך כותב את מה שמוצג באתר', () => {
+  test('שמירה בלי שינוי לא נוגעת, שינוי מלאי ותוספת ערך נשמרים', async ({ page }) => {
+    const p = await db.product.findFirst({ where: { status: 1, variantsJson: '', digitalPrice: null, price: { not: null } }, orderBy: { id: 'desc' } });
+    const before = { variantsJson: p!.variantsJson, hasVariants: (p as any).hasVariants };
+    const v0 = { groups: [{ id: 901, name: 'מידה', options: [{ id: 902, label: 'S' }, { id: 903, label: 'M' }] }], combos: { '.902.': { price: 50, qty: 2 } }, props: [{ id: 910, name: 'אריזת מתנה', options: [{ id: 911, label: 'כן', price: 5 }] }] };
+    await db.product.update({ where: { id: p!.id }, data: { variantsJson: JSON.stringify(v0), hasVariants: true } });
+    try {
+      await loginAdmin(page);
+      await page.goto(`/admin?am=products&ac=edit&id=${p!.id}`);
+      const save = async () => { await Promise.all([page.waitForResponse((r) => r.url().includes('/adminAjax/products/save/')), page.locator('form[action*="/products/save/"] [type="submit"]').first().click()]); };
+      await save();
+      expect(JSON.parse((await db.product.findUnique({ where: { id: p!.id } }))!.variantsJson)).toEqual(v0); // M stays not for sale
+      await page.locator('[data-tab], .nav-link', { hasText: 'וריאציות' }).first().click();
+      await page.locator('input[name="vx_c_qty"]').first().fill('0');
+      const ta = page.locator('textarea[name="vx_g_opts"]').first(); await ta.fill((await ta.inputValue()) + '\nL');
+      await save();
+      const v1 = JSON.parse((await db.product.findUnique({ where: { id: p!.id } }))!.variantsJson);
+      expect(v1.combos['.902.']).toEqual({ price: 50, qty: 0 });
+      expect(v1.combos['.903.']).toBeUndefined();
+      const L = v1.groups[0].options.find((o: any) => o.label === 'L'); expect(L).toBeTruthy();
+      expect(v1.combos[`.${L.id}.`]).toEqual({ price: null, qty: null });
+      expect(v1.props).toEqual(v0.props);
+    } finally { await db.product.update({ where: { id: p!.id }, data: before as any }); }
+  });
+
+  test('מלאי וריאציות: רשימת השילובים שאזלו, עריכת כמות במקום', async ({ page }) => {
+    const p = await db.product.findFirst({ where: { status: 1, variantsJson: '' }, orderBy: { id: 'desc' }, skip: 1 });
+    const before = p!.variantsJson;
+    await db.product.update({ where: { id: p!.id }, data: { variantsJson: JSON.stringify({ groups: [{ id: 1, name: 'צבע', options: [{ id: 2, label: 'ירוק' }] }], combos: { '.2.': { price: null, qty: 0 } }, props: [] }) } });
+    try {
+      await loginAdmin(page);
+      await page.goto('/admin?am=ProductVariations&ac=inventory_v');
+      const row = page.locator('tr', { hasText: p!.name }).filter({ hasText: 'צבע: ירוק' });
+      await expect(row).toHaveCount(1);
+      const inp = row.locator('input[data-inline]');
+      await Promise.all([page.waitForResponse((r) => r.url().includes('combo_qty')), inp.fill('4').then(() => inp.blur())]);
+      await expect.poll(async () => JSON.parse((await db.product.findUnique({ where: { id: p!.id } }))!.variantsJson).combos['.2.'].qty).toBe(4);
+    } finally { await db.product.update({ where: { id: p!.id }, data: { variantsJson: before } }); }
+  });
+});

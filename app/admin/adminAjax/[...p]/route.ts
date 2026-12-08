@@ -38,6 +38,7 @@ async function handle(mod: string, action: string, id: number, f: FormData, url:
       const data: any = field === 'sort' ? { sort: Math.trunc(+v || 0) } : field === 'quantity' ? { quantity: v === '' ? null : Math.trunc(+v) } : field === 'showHome' ? { showHome: v === '1' } : field === 'price' ? { price: v === '' ? null : +v } : null;
       if (!data) return err('שדה לא מוכר'); await db.product.update({ where: { id }, data }); return ok('עודכן');
     }
+    case 'ProductVariations/combo_qty': return P.comboQty(id, String(url.searchParams.get('k') || ''), String(f.get('value') ?? '')) as Promise<R>;
     case 'products/trash': await db.product.update({ where: { id }, data: { status: -1 } }); return ok('הועבר לסל המחזור', { redirect: '/admin?am=products&ac=recycle_bin' });
     case 'products/restore': await db.product.update({ where: { id }, data: { status: 0 } }); return ok('שוחזר (לא מפורסם)', { reload: true });
     case 'products/save_cat': return P.categorySave(url.pathname.endsWith('/new') ? null : id, f) as Promise<R>;

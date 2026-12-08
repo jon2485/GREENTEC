@@ -1,4 +1,5 @@
 // Products, categories, sets, inventory – admin screens (A08–A19).
+import { parseVariants, comboKey, type Variants, type VGroup, type VProp } from '@/lib/variants';
 import { db } from '@/lib/db';
 import { fromPrice } from '@/lib/format';
 import { vendorUsers } from '@/lib/vendors';
@@ -105,8 +106,7 @@ export async function productEdit(id: number) {
     fText('previewName', 'שם לדוגמית', p.previewName) + fBool('oneButton', 'כפתור אחד במקום שניים', p.oneButton) + fText('oneButtonTitle', 'כותרת הכפתור', p.oneButtonTitle) + fBool('onlyDigital', 'דיגיטלי בלבד', p.onlyDigital) +
     fPicker('refProducts', 'שימוש בקבצים של מוצרים אחרים (ref_product)', pickItems(refItems), 'הרוכש מקבל גם את הקבצים של המוצרים האלה, בלי להעלות אותם שוב.') +
     fBool('isSet', 'מארז / סט מוצרים (מוצג לפני מוצרים בודדים)', p.isSet) + fPicker('setItems', 'רכיבי הסט', pickItems(setItems), 'רכישת המארז נותנת הורדה לקובץ של המארז ולכל קבצי הרכיבים.');
-  const varRow = (v: any) => `<div class="row g-2 align-items-center mb-2" data-row><div class="col-md-3"><input class="form-control form-control-sm" name="var_group" value="${esc(v.group)}" placeholder="קבוצה (לדוגמה: מידה)"></div><div class="col-md-2"><select class="form-select form-select-sm" name="var_kind">${[['content', 'תוכן'], ['color', 'צבע'], ['image', 'תמונה']].map(([k, l]) => `<option value="${k}"${v.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div><div class="col-md-2"><input class="form-control form-control-sm" name="var_value" value="${esc(v.value)}" placeholder="ערך"></div><div class="col-md-1"><input class="form-control form-control-sm" name="var_price" value="${num(v.price)}" placeholder="מחיר" type="number" step="0.01"></div><div class="col-md-1"><input class="form-control form-control-sm" name="var_qty" value="${v.quantity ?? ''}" placeholder="כמות" type="number"></div><div class="col-md-2"><input class="form-control form-control-sm" name="var_image" value="${esc(v.image)}" placeholder="תמונה (URL)" dir="ltr"></div><div class="col-md-1"><button type="button" class="btn btn-sm btn-light-danger" data-remove-row>מחיקה</button></div></div>`;
-  const variations = `<p class="text-muted small">מחיר הווריאציה הוא מחיר מוחלט (למשל 179 או 239.90).</p><div data-rows="vars">${p.variations.map(varRow).join('')}</div><template data-tpl="vars">${varRow({ group: '', kind: 'content', value: '', price: null, quantity: null, image: '' })}</template><button type="button" class="btn btn-sm btn-light" data-add-row="vars">+ ערך וריאציה</button>`;
+  const variations = variantsEditor((p as any).variantsJson || '');
   const misc = fArea('header', 'header ייעודי', p.header, 4) + fArea('searchText', 'טקסט לחיפוש (מילים נוספות)', p.searchText, 3);
   const inner = tabs('pt', [
     ['general', 'כללי', general], ['price', 'מחיר', price], ['cats', 'קטגוריות', catsTab], ['props', 'מאפייני מוצר', props], ['images', 'תמונות', images],
@@ -168,11 +168,12 @@ export async function productSave(id: number, f: FormData) {
   const sups = [...new Set(f.getAll('suppliers').map(Number))]; const supPinned = new Set(f.getAll('supPinned').map(Number));
   const oldSups = await db.productSupplier.findMany({ where: { productId: id } });
   const imgs = f.getAll('img_url').map(String); const imgLabels = f.getAll('img_label').map(String);
+  const variantsJson = f.has('vx_sent') ? variantsFromForm(f, String(old.variantsJson || '')) : undefined;
   const vg = f.getAll('var_group').map(String), vk = f.getAll('var_kind').map(String), vv = f.getAll('var_value').map(String), vp = f.getAll('var_price'), vq = f.getAll('var_qty'), vi = f.getAll('var_image').map(String);
   const ta = f.getAll('task_at').map(String), tf = f.getAll('task_field').map(String), tv = f.getAll('task_value').map(String), td = f.getAll('task_done').map(String);
   const related = ids(f.get('related')).filter((x) => x !== id), refs = ids(f.get('refProducts')).filter((x) => x !== id), setItems = ids(f.get('setItems')).filter((x) => x !== id);
   await db.$transaction([
-    db.product.update({ where: { id }, data: keepUnchanged(old, data) }),
+    db.product.update({ where: { id }, data: keepUnchanged(old, { ...data, ...(variantsJson !== undefined ? { variantsJson, hasVariants: variantsJson !== '' } : {}) }) }),
     db.productCategory.deleteMany({ where: { productId: id } }),
     db.productCategory.createMany({ data: [...cats].map((c) => { const o = oldCats.find((x) => x.categoryId === c); return { productId: id, categoryId: c, primary: c === primary, sort: o?.sort ?? 0, pinned: o?.pinned ?? false }; }) }),
     db.productSupplier.deleteMany({ where: { productId: id } }),
@@ -183,9 +184,7 @@ export async function productSave(id: number, f: FormData) {
     db.discountProduct.createMany({ data: [...new Set(f.getAll('discounts').map(Number))].map((d) => ({ productId: id, discountId: d })) }),
     db.productImage.deleteMany({ where: { productId: id } }),
     db.productImage.createMany({ data: imgs.map((u, i) => ({ productId: id, url: u.trim(), label: imgLabels[i] || '', sort: i })).filter((x) => x.url) }),
-    db.productVariation.deleteMany({ where: { productId: id } }),
-    db.productVariation.createMany({ data: vg.map((g, i) => ({ productId: id, group: g.trim(), kind: vk[i] || 'content', value: (vv[i] || '').trim(), price: dec(vp[i]), quantity: int(vq[i]), image: vi[i] || '' })).filter((x) => x.group && x.value) }),
-    db.scheduledTask.deleteMany({ where: { productId: id } }),
+        db.scheduledTask.deleteMany({ where: { productId: id } }),
     db.scheduledTask.createMany({ data: ta.map((t, i) => ({ productId: id, runAt: new Date(t + ':00+02:00'), field: tf[i] || 'price', value: tv[i] || '', done: td[i] === '1' })).filter((x) => !isNaN(x.runAt.getTime())) }),
     db.productRelated.deleteMany({ where: { productId: id } }),
     db.productRelated.createMany({ data: related.map((r, i) => ({ productId: id, relatedId: r, sort: i })), skipDuplicates: true }),
@@ -314,9 +313,33 @@ export async function inventory(sp: Record<string, string>) {
   const chips = `<div class="d-flex flex-wrap gap-2 mb-3"><a class="btn btn-sm ${f === 'out' ? 'btn-danger' : 'btn-light'}" href="${A('products', 'inventory')}">אזל מהמלאי (${nOut})</a><a class="btn btn-sm ${f === 'in' ? 'btn-success' : 'btn-light'}" href="${A('products', 'inventory', { f: 'in' })}">במלאי עם כמות (${nIn})</a><span class="btn btn-sm btn-light disabled">ללא הגבלה, בלי כמות: ${nUnl}</span></div>`;
   return card('מלאי', chips + table(['ID', 'שם המוצר', 'מחיר', 'כמות'], rows.map((p) => [String(p.id), `<a href="${A('products', 'edit', { id: p.id })}">${esc(p.name)}</a>`, ed(p, 'price', p.price != null ? Number(p.price) : '', 100), ed(p, 'quantity', p.quantity, 80)])));
 }
-export async function inventoryV() {
-  const rows = await db.product.findMany({ where: { variations: { some: {} } }, include: { variations: true }, orderBy: { id: 'desc' } });
-  return card(`מלאי (${rows.length})`, table(['שם המוצר', 'וריאציות', 'כמות', 'פעולות'], rows.map((p) => [esc(p.name), p.variations.map((v) => `${esc(v.group)}: ${esc(v.value)}`).join('<br>'), p.variations.map((v) => v.quantity ?? '—').join('<br>'), btn(A('products', 'edit', { id: p.id }) + '#vars', 'לשונית וריאציות', 'btn-light')])));
+// "מלאי וריאציות" as in the legacy screen: every variation (size / colour …) of a product with its stock, out-of-stock first.
+// The stock is the one the storefront uses (Product.variantsJson combos); editable in place.
+export async function inventoryV(sp: Record<string, string> = {}) {
+  const ps = await db.product.findMany({ where: { status: { gte: 0 }, NOT: { variantsJson: '' } }, select: { id: true, name: true, variantsJson: true }, orderBy: { id: 'asc' } });
+  type Row = { p: { id: number; name: string }; key: string; label: string; qty: number | null };
+  const rows: Row[] = [];
+  for (const p of ps) {
+    const v = parseVariants(p.variantsJson); if (!v || !v.groups.length) continue;
+    for (const [key, c] of Object.entries(v.combos)) {
+      const ids = key.split('.').filter(Boolean).map(Number); if (ids.length !== v.groups.length) continue;
+      const label = v.groups.map((g) => { const o = g.options.find((x) => ids.includes(x.id)); return o ? `${g.name}: ${o.label || o.id}` : ''; }).filter(Boolean).join(' · ');
+      rows.push({ p, key, label, qty: c.qty ?? null });
+    }
+  }
+  const all = sp.f === 'all';
+  const shown = (all ? rows : rows.filter((r) => r.qty === 0)).sort((a, b) => (a.qty ?? 1e9) - (b.qty ?? 1e9) || a.p.id - b.p.id);
+  const tabsBar = `<div class="btn-group mb-3">${btn(A('ProductVariations', 'inventory_v'), `אזלו מהמלאי (${rows.filter((r) => r.qty === 0).length})`, all ? 'btn-light' : 'btn-primary')}${btn(A('ProductVariations', 'inventory_v', { f: 'all' }), `כל הווריאציות (${rows.length})`, all ? 'btn-primary' : 'btn-light')}</div>`;
+  return card(`מלאי וריאציות`, tabsBar + table(['שם המוצר', 'וריאציות', 'כמות', 'פעולות'], shown.map((r) => [esc(r.p.name), esc(r.label),
+    `<input type="number" min="0" class="form-control form-control-sm adm-inline" style="width:90px" value="${r.qty ?? ''}" placeholder="ללא הגבלה" data-inline="${AJ('ProductVariations', 'combo_qty', r.p.id)}?k=${encodeURIComponent(r.key)}" data-field="qty">`,
+    btn(A('products', 'edit', { id: r.p.id }) + '#vars', 'לשונית וריאציות', 'btn-light')])));
+}
+export async function comboQty(id: number, key: string, value: string) {
+  const p = await db.product.findUnique({ where: { id }, select: { variantsJson: true } }); if (!p) return { status: 'error', message: 'המוצר לא נמצא' };
+  const v = JSON.parse(p.variantsJson || '{}'); if (!v.combos || !v.combos[key]) return { status: 'error', message: 'הווריאציה לא נמצאה' };
+  v.combos[key].qty = value.trim() === '' ? null : Math.max(0, Math.trunc(Number(value)));
+  await db.product.update({ where: { id }, data: { variantsJson: JSON.stringify(v) } });
+  return { status: 'success', message: 'המלאי עודכן' };
 }
 export async function recycleBin() {
   const rows = await db.product.findMany({ where: { status: -1 }, orderBy: { updatedAt: 'desc' } });
@@ -393,4 +416,69 @@ export async function propListSave(id: number, f: FormData) {
 export async function fileBuyers(productId: number) {
   const r: any[] = await db.$queryRawUnsafe(`SELECT COUNT(DISTINCT g."userId")::int AS n FROM "DownloadGrant" g WHERE g."productId" = $1 OR g."productId" IN (SELECT b."bundleId" FROM "BundleItem" b WHERE b."productId" = $1)`, productId);
   return Number(r[0]?.n || 0);
+}
+
+
+// ---------- וריאציות: the editor writes Product.variantsJson – what the storefront shows (groups, combos, add-ons) ----------
+const vxEsc = (x: unknown) => esc(String(x ?? ''));
+export function variantsEditor(json: string) {
+  const v = parseVariants(json) || { groups: [], combos: {}, props: [] };
+  const optLines = (g: VGroup) => g.options.map((o) => `${o.id}|${o.label}${o.img ? '|' + o.img : ''}`).join('\n');
+  const gRow = (g: VGroup | null) => `<div class="border rounded p-2 mb-2" data-row><div class="d-flex gap-2 mb-2"><input class="form-control form-control-sm" name="vx_g_name" value="${vxEsc(g?.name)}" placeholder="שם הקבוצה (לדוגמה: מידה, צבע)"><input type="hidden" name="vx_g_id" value="${g?.id ?? ''}"><button type="button" class="btn btn-sm btn-light-danger" data-remove-row>הסרה</button></div><textarea class="form-control form-control-sm" name="vx_g_opts" rows="4" dir="rtl" placeholder="ערך בכל שורה. לדוגמה:&#10;S&#10;M&#10;L">${vxEsc(g ? optLines(g) : '')}</textarea><div class="form-text">שורה לכל ערך. ערכים קיימים מתחילים במזהה ("36|L") – אל תמחקו אותו כדי לשמור על המלאי והמחיר שלהם.</div></div>`;
+  const prop = (g: VProp | null) => `<div class="border rounded p-2 mb-2" data-row><div class="d-flex gap-2 mb-2"><input class="form-control form-control-sm" name="vx_p_name" value="${vxEsc(g?.name)}" placeholder="שם התוספת (לדוגמה: תוספת קשירה)"><input type="hidden" name="vx_p_id" value="${g?.id ?? ''}"><select class="form-select form-select-sm" name="vx_p_kind" style="max-width:140px"><option value="select"${g?.kind !== 'text' ? ' selected' : ''}>בחירה</option><option value="text"${g?.kind === 'text' ? ' selected' : ''}>טקסט חופשי</option></select><button type="button" class="btn btn-sm btn-light-danger" data-remove-row>הסרה</button></div><textarea class="form-control form-control-sm" name="vx_p_opts" rows="3" placeholder="ערך|תוספת מחיר|1 (ברירת מחדל) – שורה לכל ערך">${vxEsc(g ? g.options.map((o) => `${o.id}|${o.label}|${o.price || 0}${o.def ? '|1' : ''}`).join('\n') : '')}</textarea></div>`;
+  const all = comboList(v); const listed = Object.keys(v.combos).length ? all.filter((c) => v.combos[c.key]) : all;
+  const combos = listed.map((c) => `<tr><td>${vxEsc(c.label)}</td><td><input type="hidden" name="vx_c_key" value="${vxEsc(c.key)}"><input type="number" step="0.01" min="0" class="form-control form-control-sm" name="vx_c_price" value="${c.price ?? ''}" placeholder="מחיר המוצר" style="width:120px"></td><td><input type="number" min="0" class="form-control form-control-sm" name="vx_c_qty" value="${c.qty ?? ''}" placeholder="ללא הגבלה" style="width:110px"></td></tr>`).join('');
+  return `<input type="hidden" name="vx_sent" value="1"><p class="text-muted small">מה שמוגדר כאן הוא מה שמופיע בדף המוצר באתר: קבוצות בחירה (מידה, צבע…), מחיר ומלאי לכל שילוב, ותוספות בתשלום.</p>
+  <h6>קבוצות וריאציה</h6><div data-rows="vxg">${v.groups.map(gRow).join('')}</div><template data-tpl="vxg">${gRow(null)}</template><button type="button" class="btn btn-sm btn-light mb-3" data-add-row="vxg">+ קבוצה</button>
+  ${combos ? `<h6>מחיר ומלאי לכל שילוב</h6><div class="form-text mb-2">מחיר ריק = מחיר המוצר. כמות ריקה = ללא הגבלה, 0 = אזל מהמלאי. אחרי שינוי בקבוצות – שומרים, והטבלה מתעדכנת.</div><div class="table-responsive mb-3"><table class="table table-sm align-middle"><thead><tr><th>שילוב</th><th>מחיר</th><th>כמות</th></tr></thead><tbody>${combos}</tbody></table></div>` : ''}
+  <h6>תוספות (תכונות בתשלום)</h6><div data-rows="vxp">${v.props.map(prop).join('')}</div><template data-tpl="vxp">${prop(null)}</template><button type="button" class="btn btn-sm btn-light" data-add-row="vxp">+ תוספת</button>`;
+}
+function comboList(v: Variants) {
+  if (!v.groups.length) return [] as { key: string; label: string; price: number | null; qty: number | null }[];
+  let acc: { ids: number[]; parts: string[] }[] = [{ ids: [], parts: [] }];
+  for (const g of v.groups) acc = acc.flatMap((a) => g.options.map((o) => ({ ids: [...a.ids, o.id], parts: [...a.parts, `${g.name}: ${o.label || o.id}`] })));
+  return acc.slice(0, 600).map((a) => { const key = comboKey(a.ids); const c = v.combos[key]; return { key, label: a.parts.join(' · '), price: c?.price ?? null, qty: c?.qty ?? null }; });
+}
+export function variantsFromForm(f: FormData, oldJson: string): string {
+  const old = parseVariants(oldJson) || { groups: [], combos: {}, props: [] } as Variants;
+  let next = Math.max(0, ...old.groups.flatMap((g) => [g.id, ...g.options.map((o) => o.id)]), ...old.props.flatMap((g) => [g.id, ...g.options.map((o) => o.id)])) + 1;
+  const oldOpt = new Map(old.groups.flatMap((g) => g.options.map((o) => [o.id, o] as const)));
+  const oldPOpt = new Map(old.props.flatMap((g) => g.options.map((o) => [o.id, o] as const)));
+  const canon = (x: any): any => Array.isArray(x) ? x.map(canon) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, canon(x[k])])) : x;
+  const parseLine = (l: string) => { const m = l.match(/^(\d+)\|(.*)$/); return m ? { id: +m[1], rest: m[2] } : { id: 0, rest: l }; };
+  const gn = f.getAll('vx_g_name').map(String), gi = f.getAll('vx_g_id').map(String), go = f.getAll('vx_g_opts').map(String);
+  const groups: VGroup[] = [];
+  gn.forEach((name, k) => {
+    if (!name.trim()) return;
+    const options = String(go[k] || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const { id, rest } = parseLine(l); const [label, img] = rest.split('|'); const was = id ? oldOpt.get(id) : undefined; const lab = (label || '').trim(); if (was && was.label === lab && (!img || img.trim() === (was.img || ''))) return was; return { id: id || next++, label: lab, ...(img ? { img: img.trim() } : was?.img ? { img: was.img } : {}), ...(was?.color ? { color: was.color } : {}) }; }).filter((o) => o.label || o.img);
+    const og = old.groups.find((g) => g.id === +gi[k]);
+    if (options.length) groups.push(og && og.name === name.trim() && og.options.length === options.length && og.options.every((o, n) => o === options[n]) ? og : { id: +gi[k] || next++, name: name.trim(), options });
+  });
+  const ck = f.getAll('vx_c_key').map(String), cp = f.getAll('vx_c_price').map(String), cq = f.getAll('vx_c_qty').map(String);
+  const typed = new Map(ck.map((k, n) => [k, { price: cp[n]?.trim() ? Number(cp[n]) : null, qty: cq[n]?.trim() ? Math.max(0, Math.trunc(Number(cq[n]))) : null }]));
+  // combos: keep the legacy ones (a missing combination = not for sale); add a combination only when it is new
+  // (a new option/group while the product already lists combinations) or when a price/quantity was typed for it
+  const combos: Variants['combos'] = {};
+  const oldFull = Object.keys(old.combos).filter((k) => k.split('.').filter(Boolean).length === old.groups.length);
+  const oldIds = new Set(old.groups.flatMap((g) => g.options.map((o) => o.id)));
+  const regroup = groups.length !== old.groups.length;
+  for (const [k, c] of Object.entries(old.combos)) if (!oldFull.includes(k) && k.split('.').filter(Boolean).length !== groups.length) combos[k] = c; // partial keys stay as they were
+  for (const c of comboList({ groups, combos: old.combos, props: [] })) {
+    const t = typed.get(c.key); const o = old.combos[c.key];
+    const isNew = regroup || c.key.split('.').filter(Boolean).some((x) => !oldIds.has(+x));
+    if (!o && !(t && (t.price != null || t.qty != null)) && !(isNew && oldFull.length)) continue;
+    combos[c.key] = { price: t ? t.price : (o?.price ?? null), qty: t ? t.qty : (o?.qty ?? null), ...(o?.img ? { img: o.img } : {}) };
+  }
+  const pn = f.getAll('vx_p_name').map(String), pi = f.getAll('vx_p_id').map(String), pk = f.getAll('vx_p_kind').map(String), po = f.getAll('vx_p_opts').map(String);
+  const props: VProp[] = [];
+  pn.forEach((name, k) => {
+    if (!name.trim()) return;
+    const options = String(po[k] || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const { id, rest } = parseLine(l); const [label, price, def] = rest.split('|'); const was = id ? oldPOpt.get(id) : undefined; const o = { id: id || next++, label: (label || '').trim(), price: Number(price) || 0, ...(def?.trim() === '1' ? { def: true } : {}) }; return was && was.label === o.label && (was.price || 0) === o.price && !!was.def === !!o.def ? was : o; }).filter((o) => o.label);
+    const op = old.props.find((g) => g.id === +pi[k]); const np = { id: +pi[k] || next++, name: name.trim(), ...(pk[k] === 'text' ? { kind: 'text' } : {}), options };
+    props.push(op && op.name === np.name && (op.kind || '') === (np.kind || '') && op.options.length === options.length && op.options.every((o, n) => o === options[n]) ? op : np);
+  });
+  if (!groups.length && !props.length) return '';
+  const out: any = { groups, combos, props }; if ((old as any).def != null) out.def = (old as any).def;
+  const same = JSON.stringify(canon(out)) === JSON.stringify(canon({ groups: old.groups, combos: old.combos, props: old.props, ...((old as any).def != null ? { def: (old as any).def } : {}) }));
+  return same ? oldJson : JSON.stringify(out);
 }

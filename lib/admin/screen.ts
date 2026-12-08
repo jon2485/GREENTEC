@@ -25,7 +25,7 @@ export async function screen(am: string, ac: string, id: number, sp: Record<stri
     case 'products/edit_cat': return P.categoryEdit(sp.id === 'new' ? null : id);
     case 'products/cat_items': return P.categoryItems(id);
     case 'products/inventory': return P.inventory(sp);
-    case 'ProductVariations/inventory_v': return P.inventoryV();
+    case 'ProductVariations/inventory_v': return P.inventoryV(sp);
     case 'products/recycle_bin': return P.recycleBin();
     case 'products/bulk_price': return P.bulkPrice(sp);
     case 'products/importTools': return P.importTools();
