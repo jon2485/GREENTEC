@@ -221,3 +221,12 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   "התחברות כמשתמש" and "כיבוי האתר" stay unbuilt without the owner's approval; GoogleShopping is one feed with settings.
 - Stock: legacy quantities change with every sale. `POST /api/migrate/personal {kind:'stock', records:[{id,q}], dry}` sets
   `Product.quantity` from the live legacy edit pages (read in the owner's browser). Run it again at cutover.
+
+## 17. 404 log (2026-12-09)
+
+- SEO → "דפים שלא נמצאו (404)" (`am=seo&ac=not_found`, `lib/admin/notFound.ts`): every address that answered 404 (pages from
+  `[...slug]`, legacy images from `lib/mediaProxy.ts`), hits / bot hits / first / last / referer. Per row: "הפניה" creates a
+  301 in `Redirect` and removes the row; "התעלמות" removes the row only.
+- `lib/notFoundLog.ts` counts in memory and writes every ~20 s (one upsert per address); attack probes (.php/.env/wp-…) and
+  /api, /_next, /admin are not logged; one-off addresses unseen for 90 days are pruned daily.
+- After the DNS switch, check this screen daily for the first two weeks (cutover checklist §12 step 6).

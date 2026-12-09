@@ -30,6 +30,7 @@ export const MENU: { group: string; icon: string; href?: string; items: MenuItem
   { group: 'SEO', icon: '🔎', items: [
     { id: 'A49', am: 'seo', ac: 'configs', title: 'הגדרות' },
     { id: 'A50', am: 'PermanentRedirect', ac: 'list', title: 'הפניות 301' },
+    { id: 'A55', am: 'seo', ac: 'not_found', title: 'דפים שלא נמצאו (404)' },
   ] },
   { group: 'תפריטים', icon: '☰', items: [
     { id: 'A31', am: 'menus', ac: 'manage', title: 'ניהול תפריטים' },

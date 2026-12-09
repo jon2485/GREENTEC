@@ -1,3 +1,5 @@
+import { headers } from 'next/headers';
+import { logNotFound } from '@/lib/notFoundLog';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { catPath } from '@/lib/format';
 import { locationOf } from '@/lib/redirects';
@@ -86,7 +88,7 @@ export async function generateMetadata({ params, searchParams }: P): Promise<Met
 
 export default async function Page({ params, searchParams }: P) {
   const r = await resolve((await params).slug);
-  if (!r) notFound();
+  if (!r) { const h = await headers(); logNotFound('/' + (await params).slug.join('/'), { referer: h.get('referer'), ua: h.get('user-agent') }); notFound(); }
   if (r.kind === 'redirect') permanentRedirect(locationOf(r.to));
   if (r.kind === 'supplier') return SupplierPage({ params: Promise.resolve({ id: String(r.supplier.id) }), searchParams });
   const sp = await searchParams;

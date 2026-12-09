@@ -97,6 +97,8 @@ async function handle(mod: string, action: string, id: number, f: FormData, url:
     case 'user/add_credit': { const amount = Number(f.get('amount')); if (!amount) return err('סכום חובה'); await db.credit.create({ data: { userId: id, amount, orderId: Number(f.get('orderId')) || null, note: String(f.get('note') || '') } }); return ok('הזיכוי נוסף', { reload: true }); }
     case 'user/add_grant': { for (const pid of P.ids(f.get('products'))) await db.downloadGrant.upsert({ where: { userId_productId: { userId: id, productId: pid } }, create: { userId: id, productId: pid }, update: {} }); return ok('ההרשאה ניתנה', { reload: true }); }
     case 'user/remove_grant': await db.downloadGrant.delete({ where: { id } }); return ok('ההרשאה בוטלה', { reload: true });
+    case 'seo/nf_redirect': return (await import('@/lib/admin/notFound')).notFoundRedirect(id, f) as Promise<R>;
+    case 'seo/nf_ignore': return (await import('@/lib/admin/notFound')).notFoundIgnore(id) as Promise<R>;
     case 'coupons/bulk': {
       const n = Math.min(2000, Math.max(1, Math.trunc(+String(f.get('quantity') || 0)))); const len = Math.min(20, Math.max(4, Math.trunc(+String(f.get('length') || 8))));
       const pre = String(f.get('pre') || '').trim().toUpperCase(); const kind = ['percent', 'amount', 'free_shipping'].includes(String(f.get('kind'))) ? String(f.get('kind')) : 'percent';

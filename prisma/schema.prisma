@@ -637,3 +637,16 @@ model LegacyUserAlias { // a second legacy account with the same e-mail: its ord
   legacyId Int @id
   userId   Int
 }
+
+// "דפים שלא נמצאו (404)" – every missing address a visitor or a search engine asked for, so a 301 can be added fast
+model NotFoundLog {
+  id       Int      @id @default(autoincrement())
+  path     String   @unique
+  kind     String   @default("page") // page | image
+  hits     Int      @default(0)
+  botHits  Int      @default(0)
+  referer  String   @default("")
+  firstAt  DateTime @default(now())
+  lastAt   DateTime @default(now())
+  @@index([lastAt])
+}

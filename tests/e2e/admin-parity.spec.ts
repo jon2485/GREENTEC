@@ -113,3 +113,30 @@ test.describe('וריאציות – העורך כותב את מה שמוצג ב�
     } finally { await db.product.update({ where: { id: p!.id }, data: { variantsJson: before } }); }
   });
 });
+
+test.describe('דפים שלא נמצאו (404)', () => {
+  test('כתובת חסרה נרשמת ביומן, והוספת הפניה מהיומן מעבירה אליה בהפניה קבועה', async ({ page, request }) => {
+    const missing = '/בדיקת-404-' + Date.now();
+    const r = await request.get(encodeURI(missing), { headers: { 'User-Agent': 'Mozilla/5.0 test', Referer: 'https://example.com/x' } });
+    expect(r.status()).toBe(404);
+    await loginAdmin(page);
+    await page.goto('/admin?am=seo&ac=not_found'); // flushes the in-memory buffer
+    const row = await db.notFoundLog.findUnique({ where: { path: missing } });
+    expect(row?.hits).toBe(1); expect(row?.referer).toContain('example.com');
+    await expect(page.locator('body')).toContainText(missing);
+    const fd = new URLSearchParams({ to: '/articles' });
+    const res = await page.request.post(`/admin/adminAjax/seo/nf_redirect/${row!.id}`, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: fd.toString() });
+    expect((await res.json()).status).toBe('success');
+    expect(await db.notFoundLog.findUnique({ where: { path: missing } })).toBeNull();
+    const red = await request.get(encodeURI(missing), { maxRedirects: 0 });
+    expect([301, 308]).toContain(red.status());
+    expect(decodeURI(red.headers()['location'] || '')).toContain('/articles');
+    await db.redirect.deleteMany({ where: { from: missing } });
+  });
+
+  test('ניסיונות פריצה (wp-login, .env) לא נרשמים', async ({ page, request }) => {
+    await request.get('/wp-login.php'); await request.get('/.env');
+    await loginAdmin(page); await page.goto('/admin?am=seo&ac=not_found');
+    expect(await db.notFoundLog.count({ where: { path: { in: ['/wp-login.php', '/.env'] } } })).toBe(0);
+  });
+});

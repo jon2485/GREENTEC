@@ -2,6 +2,7 @@
 // are served from the bucket copy (media/legacy/<same path>) with a stable URL and a long cache – never a redirect
 // to a signed, expiring bucket link. Missing in the bucket → fetched once from LEGACY_IMAGE_ORIGIN (the legacy server,
 // while it still runs; after the DNS move its own address) and stored, so no image is lost even if the bulk copy missed it.
+import { logNotFound } from './notFoundLog';
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { s3, BUCKET, storageReady } from './storage';
 
@@ -28,12 +29,12 @@ export async function serveMedia(req: Request, key: string, legacyPath?: string)
   }
   // not in the bucket yet: one-time copy from the legacy server
   const origin = (process.env.LEGACY_IMAGE_ORIGIN || '').replace(/\/$/, '');
-  if (!legacyPath || !origin || !IMG.test(legacyPath) || req.headers.get('x-gt-media-proxy')) return new Response('Not found', { status: 404 });
+  if (!legacyPath || !origin || !IMG.test(legacyPath) || req.headers.get('x-gt-media-proxy')) { if (legacyPath && IMG.test(legacyPath)) logNotFound(new URL(req.url).pathname, { kind: 'image', referer: req.headers.get('referer'), ua: req.headers.get('user-agent') }); return new Response('Not found', { status: 404 }); }
   try { if (new URL(origin).host === new URL(req.url).host) return new Response('Not found', { status: 404 }); } catch {}
   try {
     const r = await fetch(origin + legacyPath.split('/').map(encodeURIComponent).join('/'), { headers: { 'x-gt-media-proxy': '1', 'User-Agent': 'GREENTEC-media/1.0' }, signal: AbortSignal.timeout(20000) });
     const type = r.headers.get('content-type') || '';
-    if (!r.ok || /text\/html/i.test(type)) return new Response('Not found', { status: 404 });
+    if (!r.ok || /text\/html/i.test(type)) { logNotFound(new URL(req.url).pathname, { kind: 'image', referer: req.headers.get('referer'), ua: req.headers.get('user-agent') }); return new Response('Not found', { status: 404 }); }
     const body = Buffer.from(await r.arrayBuffer());
     const ct = type || TYPES[legacyPath.split('.').pop()!.toLowerCase()] || 'application/octet-stream';
     await s3().send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: body, ContentType: ct, CacheControl: CACHE })).catch(() => {});

@@ -5,6 +5,7 @@ import * as P from '@/lib/admin/products';
 import * as O from '@/lib/admin/orders';
 import * as C from '@/lib/admin/content';
 import { legacyImportScreen } from '@/lib/admin/legacyImport';
+import { notFoundScreen } from '@/lib/admin/notFound';
 
 // "קודים" (legacy coupon screen): create many one-time codes at once
 const couponBulkForm = () => card('יצירת קודים בכמות', `<form data-ajax action="/admin/adminAjax/coupons/bulk"><div class="row g-2 align-items-end">
@@ -19,6 +20,7 @@ const couponBulkForm = () => card('יצירת קודים בכמות', `<form dat
 export async function screen(am: string, ac: string, id: number, sp: Record<string, string>, user: any): Promise<string> {
   const k = `${am}/${ac}`;
   switch (k) {
+    case 'seo/not_found': return notFoundScreen(sp);
     case 'products/manage': return P.productsManage(sp);
     case 'products/edit': return P.productEdit(id);
     case 'products/manage_cat': return P.categoriesManage();
