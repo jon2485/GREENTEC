@@ -50,8 +50,8 @@ test.describe('התאמה לניהול הישן', () => {
   });
 
   test('מוצר: שדות מאפיינים (רוחב, אורך, מידה, אריזות) ומוצר קופה מוצע בקופה', async ({ page, browser, watch }) => {
-    const p = await db.product.findFirst({ where: { status: 1, physicalPrice: { not: null }, variantsJson: '', quantity: null }, orderBy: { id: 'asc' } })
-      || await db.product.findFirst({ where: { status: 1, price: { not: null }, variantsJson: '', digitalPrice: null }, orderBy: { id: 'asc' } });
+    // a download in the cart (never limited by stock, so other tests changing quantities can't empty it)
+    const p = await db.product.findFirst({ where: { status: 1, digitalPrice: { gt: 0 }, variantsJson: '' }, orderBy: { id: 'asc' } });
     const offer = await db.product.findFirst({ where: { status: 1, id: { not: p!.id }, variantsJson: '', OR: [{ quantity: null }, { quantity: { gt: 0 } }] }, orderBy: { id: 'desc' } }); // in stock: a sold-out item is never offered
     const before = { ...offer! };
     try {
@@ -61,7 +61,7 @@ test.describe('התאמה לניהול הישן', () => {
       await db.product.update({ where: { id: offer!.id }, data: { checkoutProduct: true, checkoutCartSum: 1, checkoutPrice: 9.9 } });
       const ctx = await browser.newContext(); const c = await ctx.newPage();
       await newCustomer(c);
-      await c.request.post('/api/cart', { data: { id: p!.id } });
+      expect((await c.request.post('/api/cart', { data: { id: p!.id, mode: 'digital' } })).ok()).toBe(true);
       await c.goto('/checkout');
       const btn = c.locator(`[data-gt-offer="${offer!.id}"]`);
       await expect(btn).toBeVisible();
@@ -212,4 +212,21 @@ test.describe('מבנה זהה לניהול הישן', () => {
     await expect(page.locator('.adm-content')).toContainText(p!.name);
     void request;
   });
+});
+
+test('כתובות העריכה של המערכת הישנה נפתחות (manage_page, manage_coupon, manage_shipping …)', async ({ page }) => {
+  await loginAdmin(page);
+  const first = async (m: string) => ((await (db as any)[m].findFirst({ orderBy: { id: 'asc' } })) || { id: 0 }).id;
+  const urls: [string, string, number][] = [['pages', 'manage_page', await first('page')], ['articles', 'manage_article', await first('article')], ['labels', 'manage_label', await first('label')],
+    ['shipping', 'manage_shipping', await first('shippingMethod')], ['discounts', 'manage_discount', await first('discount')], ['blocks', 'manage_block', await first('block')],
+    ['orders', 'edit_user_order_status', await first('orderStatus')], ['ProductSuppliers', 'manage_supplier', await first('supplier')], ['menus', 'manage_menu', await first('menu')]];
+  for (const [am, ac, id] of urls) {
+    if (!id) continue;
+    await page.goto(`/admin?am=${am}&ac=${ac}&id=${id}`);
+    await expect(page.locator('form[data-ajax]').first(), `${am}/${ac}`).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('המסך לא נמצא');
+  }
+  // and the lists link to them
+  await page.goto('/admin?am=pages&ac=manage');
+  await expect(page.locator('a[href*="ac=manage_page"]').first()).toBeVisible();
 });

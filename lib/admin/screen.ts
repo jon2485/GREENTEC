@@ -17,7 +17,14 @@ const couponBulkForm = () => card('יצירת קודים בכמות', `<form dat
 <div class="col-6 col-md-2"><label class="form-label">תפוגה</label><input class="form-control" type="date" name="expiry"></div>
 </div><p class="form-text">כל קוד חד־פעמי (שימוש אחד). הקודים נוצרים פעילים ומופיעים ברשימה למעלה.</p><button class="btn btn-primary">יצירת קודים</button></form>`);
 
+// the legacy edit addresses are the real ones (same URLs as UPME); the earlier "edit" names still open the same screens
+const EDIT_ALIAS: Record<string, string> = {
+  'labels/edit': 'labels/manage_label', 'coupons/edit': 'coupons/manage_coupon', 'discounts/edit': 'discounts/manage_discount', 'pages/edit': 'pages/manage_page',
+  'articles/edit': 'articles/manage_article', 'blocks/edit': 'blocks/manage_block', 'orders/edit_status': 'orders/edit_user_order_status',
+  'shipping/edit': 'shipping/manage_shipping', 'ProductSuppliers/edit_supplier': 'ProductSuppliers/manage_supplier', 'menus/manage_menu': 'menus/items',
+};
 export async function screen(am: string, ac: string, id: number, sp: Record<string, string>, user: any): Promise<string> {
+  const al = EDIT_ALIAS[`${am}/${ac}`]; if (al) [am, ac] = al.split('/');
   const k = `${am}/${ac}`;
   switch (k) {
     case 'seo/not_found': return notFoundScreen(sp);

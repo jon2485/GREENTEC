@@ -41,7 +41,9 @@ const SUB: Record<string, string> = {
   'products/edit': 'עריכת מוצר', 'products/edit_cat': 'עריכת קטגוריה', 'products/cat_items': 'מוצרים בקטגוריה', 'orders/view': 'פרטי הזמנה', 'orders/customer_view': 'צפייה כלקוח',
   'user/edit_user': 'כרטיס משתמש', 'ProductsSets/edit': 'עריכת סט', 'ProductSuppliers/edit': 'עריכת ספק', 'articles/edit': 'עריכת מאמר', 'pages/edit': 'עריכת עמוד',
   'coupons/edit': 'עריכת קופון', 'shipping/edit': 'עריכת משלוח', 'labels/edit': 'עריכת תווית', 'blocks/edit': 'עריכת קוביית תוכן', 'albums/edit': 'עריכת גלריה',
-  'campaigns/edit': 'עריכת קמפיין', 'discounts/edit': 'עריכת הנחה', 'faq/edit': 'עריכת שאלה', 'menus/edit': 'עריכת תפריט', 'PermanentRedirect/edit': 'עריכת הפניה',
+  'campaigns/edit': 'עריכת קמפיין', 'pages/manage_page': 'עריכת עמוד', 'articles/manage_article': 'עריכת מאמר', 'labels/manage_label': 'עריכת תווית', 'coupons/manage_coupon': 'עריכת קופון',
+  'shipping/manage_shipping': 'עריכת משלוח', 'discounts/manage_discount': 'עריכת הנחה', 'blocks/manage_block': 'עריכת קוביית תוכן', 'orders/edit_user_order_status': 'עריכת סטטוס',
+  'ProductSuppliers/manage_supplier': 'עריכת יצרן', 'albums/album_configs': 'הגדרות גלריה', 'menus/items': 'פריטי תפריט', 'discounts/edit': 'עריכת הנחה', 'faq/edit': 'עריכת שאלה', 'menus/edit': 'עריכת תפריט', 'PermanentRedirect/edit': 'עריכת הפניה',
 };
 
 const loginHtml = `<div class="adm-login"><form data-ajax action="/admin/adminAjax/admin/login" class="adm-login-box"><div class="adm-login-brand">${LOGO}</div><h1 class="h5 text-center mb-1">כניסה לממשק הניהול</h1><p class="text-center text-muted small mb-4">גרינטק · מערכת ניהול</p><div class="mb-3"><label class="form-label">מייל</label><input class="form-control" type="email" name="email" required autocomplete="username"></div><div class="mb-3"><label class="form-label">סיסמה</label><input class="form-control" type="password" name="password" required autocomplete="current-password"></div><button class="btn btn-primary w-100">כניסה</button></form></div>`;
