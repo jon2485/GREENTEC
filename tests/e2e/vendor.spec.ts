@@ -49,7 +49,7 @@ test.describe('משתמש ספק', () => {
       await loginAdmin(a);
       await a.goto(`/admin?am=user&ac=edit_user&id=${vendor.id}`);
       const card = a.locator('#supplier');
-      await expect(card).toContainText('הזמנות ספק (');
+      await expect(card).toContainText('הזמנות ספק – מכירות של המוצרים שלו (');
       await expect(card.locator('tbody tr', { hasText: num })).toHaveCount(1);
       await expect(card.locator('thead')).toContainText('שולם לספק');
       const item = await db.orderItem.findFirst({ where: { orderId: order.id, productId: prod!.id } });
