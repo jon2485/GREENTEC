@@ -35,7 +35,7 @@ export function clean(w: PageWatch, what: string) {
   expect(w.badResponses, `failed requests on ${what}`).toEqual([]);
 }
 
-const PW = 'Test-Only-Pass-123';
+export const PW = 'Test-Only-Pass-123';
 /** Creates a fresh customer and logs the browser in through the real login form. */
 export async function newCustomer(page: Page, extra: { type?: number; name?: string } = {}) {
   const email = `e2e+${Date.now()}${Math.floor(Math.random() * 1e6)}@test.local`;

@@ -70,6 +70,14 @@ export async function productEdit(id: number) {
   ]);
   const primary = p.categories.find((c) => c.primary)?.categoryId ?? '';
   const folder = `media/products/${p.id}`;
+  // no "משתמש ספק" → the rights holder never sees the sales. Suggest the supplier user of this artist's other products.
+  let vendorHint = '';
+  if (!p.vendorUserId && !p.vendorLegacyId) {
+    const supIds = ((p as any).suppliers || []).map((x: any) => x.supplierId);
+    const guess = supIds.length ? await db.product.groupBy({ by: ['vendorUserId'], where: { id: { not: p.id }, vendorUserId: { not: null }, suppliers: { some: { supplierId: { in: supIds } } } }, _count: { _all: true }, orderBy: { _count: { vendorUserId: 'desc' } }, take: 1 }) : [];
+    const g = guess[0]?.vendorUserId ? vendors.find((v) => v.id === guess[0].vendorUserId) : null;
+    if (g || p.digitalPrice !== null) vendorHint = `<div class="alert alert-warning py-2 small mb-3" data-vendor-hint>לא נבחר <b>משתמש ספק</b> – מכירות של המוצר לא יופיעו אצל בעל הזכויות ("רכישות למוצרים שלי").${g ? ` למוצרים אחרים של היוצר מקושר <b>${esc(g.name || g.email)}</b>. <button type="button" class="btn btn-sm btn-light ms-1" data-set-vendor="${g.id}">לקשר אותו</button> ואז "שמירה".` : ' בוחרים אותו בלשונית "מאפייני מוצר".'}</div>`;
+  }
   const general = fText('name', 'שם *', p.name, 'text', 'required') + fArea('content', 'תיאור', p.content, 12, true) + fArea('shortContent', 'תיאור מקוצר', p.shortContent, 3) +
     `<div class="row"><div class="col-md-3">${fText('sku', 'מק״ט', p.sku)}</div><div class="col-md-3">${fText('mpn', 'MPN', p.mpn)}</div><div class="col-md-2">${fText('sort', 'סידור', p.sort, 'number')}</div><div class="col-md-2">${fText('quantity', 'כמות (מלאי)', p.quantity ?? '', 'number')}</div><div class="col-md-2">${fSelect('status', 'סטטוס', p.status, [...STATUS, [-1, 'בסל המחזור']])}</div></div>` +
     fText('urlPath', 'קישור (urlPath)', p.urlPath, 'text', 'dir="rtl"') + `<div class="form-text mt-n2 mb-3">⚠️ הקישור נשמר בדיוק כמו באתר הישן (SEO). שינוי שלו יוצר הפניית 301 אוטומטית מהכתובת הקודמת.</div>`;
@@ -115,7 +123,7 @@ export async function productEdit(id: number) {
     ['design', 'הגדרות עיצוביות', design], ['discounts', 'הנחות', discTab], ['digital', 'קבצים דיגיטליים', digital], ['vars', 'וריאציות', variations], ['misc', 'שונות', misc],
   ]);
   const tools = btn(A('products', 'manage'), 'חזרה לרשימה', 'btn-light') + btn(p.urlPath, 'צפייה באתר', 'btn-light') + (p.status >= 0 ? actBtn(AJ('products', 'trash', p.id), 'העברה לסל המחזור', 'להעביר את המוצר לסל המחזור?') : '');
-  return card(`עריכת מוצר #${p.id} · ${esc(p.name)}`, form(AJ('products', 'save', p.id), inner), tools);
+  return card(`עריכת מוצר #${p.id} · ${esc(p.name)}`, form(AJ('products', 'save', p.id), vendorHint + inner), tools);
 }
 
 const dec = (v: FormDataEntryValue | null) => { const s = String(v ?? '').trim(); return s === '' ? null : Number(s); };

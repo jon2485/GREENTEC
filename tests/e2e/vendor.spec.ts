@@ -1,7 +1,7 @@
 // "משתמש ספק" (premium user linked to products), as on greentec.co.il:
 // he sees every paid purchase of his products in his personal area (no buyer details), the admin sees the same lines
 // in the user card (הזמנות ספק + סטטוס tick) and reports them by date range (קבצים דיגיטליים → משתמש ספק).
-import { test, expect, db, newCustomer, loginAdmin } from './helpers';
+import { test, expect, db, newCustomer, loginAdmin, PW } from './helpers';
 
 test.describe('משתמש ספק', () => {
   test('ספק רואה את הרכישות של המוצרים שלו; המנהל רואה, מסמן סטטוס ומפיק דוח', async ({ page, browser }) => {
@@ -82,5 +82,61 @@ test.describe('משתמש ספק', () => {
     await loginAdmin(page);
     await page.goto(`/admin?am=products&ac=edit&id=${prod!.id}`);
     await expect(page.locator('select[name="vendor"]')).toHaveValue('L' + prod!.vendorLegacyId);
+  });
+});
+
+test.describe('משתמש ספק – הזמנת בדיקה ומשתמש ספק חסר', () => {
+  test('באתר הבדיקה רכישת בדיקה מופיעה אצל בעל הזכויות (מסומנת), באתר החי לא', async ({ page, browser }) => {
+    const base = process.env.STAGING_BASE_URL;
+    test.skip(!base, 'set STAGING_BASE_URL to a STAGING=1 instance');
+    const vendor = await newCustomer(page, { type: 50, name: 'ספק בדיקה' });
+    const prod = await db.product.findFirst({ where: { status: 1, digitalPrice: { gt: 0 }, vendorUserId: null, vendorLegacyId: null }, orderBy: { id: 'desc' } });
+    await db.product.update({ where: { id: prod!.id }, data: { vendorUserId: vendor.id } });
+    const num = 'E2E-TEST-' + Date.now();
+    const o = await db.order.create({ data: { paymentStatus: 'completed', paidAt: new Date(), total: 20, orderNumber: num, isTest: true, items: { create: [{ productId: prod!.id, name: prod!.name, mode: 'digital', quantity: 1, price: 20 }] } } });
+    try {
+      const seen = async (baseURL: string, creds?: { username: string; password: string }) => {
+        const ctx = await browser.newContext({ baseURL, httpCredentials: creds });
+        const sp = await ctx.newPage();
+        await sp.goto('/login');
+        await sp.locator('form[action="/api/auth/login"] input[name="email"]').fill(vendor.email);
+        await sp.locator('form[action="/api/auth/login"] input[name="password"]').fill(PW);
+        await Promise.all([sp.waitForURL((u) => !u.pathname.startsWith('/login')), sp.locator('form[action="/api/auth/login"] [type="submit"]').first().click()]);
+        await sp.goto('/account?tab=sales');
+        const txt = (await sp.locator('tbody tr', { hasText: num }).allInnerTexts()).join(' ');
+        await ctx.close(); return txt;
+      };
+      const stg = await seen(base!, { username: 'stg', password: 'stgpass' });
+      expect(stg).toContain(prod!.name); expect(stg).toContain('[הזמנת בדיקה]');
+      if (process.env.PROD_BASE_URL) expect(await seen(process.env.PROD_BASE_URL)).toBe(''); // production: test orders never count
+    } finally {
+      await db.orderItem.deleteMany({ where: { orderId: o.id } }); await db.order.delete({ where: { id: o.id } });
+      await db.product.update({ where: { id: prod!.id }, data: { vendorUserId: null } });
+    }
+  });
+
+  test('מוצר בלי משתמש ספק: אזהרה בעריכת מוצר + קישור בלחיצה לספק של מוצרי היוצר האחרים', async ({ page }) => {
+    const ps = await db.productSupplier.findMany({ take: 400, select: { productId: true, supplierId: true } });
+    const bySup = new Map<number, number[]>(); for (const x of ps) bySup.set(x.supplierId, [...(bySup.get(x.supplierId) || []), x.productId]);
+    const [supId, ids] = [...bySup.entries()].find(([, v]) => v.length >= 2)!;
+    const [a, b] = ids;
+    const vendor = await db.user.create({ data: { email: `e2e-vendor+${Date.now()}@test.local`, name: 'ספק היוצר', type: 50 } });
+    const before = await db.product.findMany({ where: { id: { in: [a, b] } }, select: { id: true, vendorUserId: true, vendorLegacyId: true, digitalPrice: true } });
+    await db.product.update({ where: { id: a }, data: { vendorUserId: vendor.id } });
+    await db.product.update({ where: { id: b }, data: { vendorUserId: null, vendorLegacyId: null } });
+    try {
+      await loginAdmin(page);
+      await page.goto(`/admin?am=products&ac=edit&id=${b}`);
+      const hint = page.locator('[data-vendor-hint]');
+      await expect(hint).toContainText('ספק היוצר');
+      await hint.locator('[data-set-vendor]').click();
+      await expect(page.locator('select[name="vendor"]')).toHaveValue(String(vendor.id));
+      await page.locator(`form[action$="/products/save/${b}"] .adm-savebar button`).click();
+      await expect.poll(async () => (await db.product.findUnique({ where: { id: b } }))!.vendorUserId).toBe(vendor.id);
+      void supId;
+    } finally {
+      for (const p of before) await db.product.update({ where: { id: p.id }, data: { vendorUserId: p.vendorUserId, vendorLegacyId: p.vendorLegacyId } });
+      await db.user.delete({ where: { id: vendor.id } });
+    }
   });
 });

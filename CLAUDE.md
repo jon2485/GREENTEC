@@ -126,6 +126,11 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - Admin: user card → "הזמנות ספק" (#, order number → order, payment date+time, product, qty, price, סטטוס tick =
   `OrderItem.supplierStatus`, one-way, endpoint `ProductUserSuppliers/update_order_item_status` as in legacy) and
   דו"חות → קבצים דיגיטליים with "משתמש ספק" + dates → PDF / Excel. `lib/vendors.ts`, test `tests/e2e/vendor.spec.ts`.
+- Test orders (`Order.isTest`, every checkout on staging) count in the supplier views only when `STAGING=1`, marked
+  "[הזמנת בדיקה]" – never in production. Product editor warns when a product has no משתמש ספק and offers, in one click, the
+  supplier user linked to the same artist's other products (`data-set-vendor`).
+- Album samples uploaded from the admin (bucket key `products/{id}/sample/{file}`) are played from `/media/sample/{id}/{file}`
+  (`sampleUrl()` in `lib/mediaProxy.ts`, byte ranges for iPhone); only that folder is public, never the album file.
 - TODO after the orders are imported: copy the legacy "סטטוס" ticks (legacy user card → הזמנות ספק, read-only) to `supplierStatus`.
 - Hydration gate also holds `self.__next_f` (page data) until DOMContentLoaded – robust when a cached chunk runs early.
 

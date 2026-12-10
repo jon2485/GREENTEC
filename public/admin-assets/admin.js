@@ -42,6 +42,7 @@
     if (t.closest('[data-nav-toggle]')) { var gr = t.closest('.adm-nav-group'); gr.classList.toggle('open'); t.closest('[data-nav-toggle]').setAttribute('aria-expanded', String(gr.classList.contains('open'))); return; }
     if (t.closest('[data-side-toggle]')) { admSide(); return; }
     if (t.closest('[data-side-close]')) { admSide(false); return; }
+    var sv = t.closest('[data-set-vendor]'); if (sv) { var sel = sv.closest('form').querySelector('select[name="vendor"]'); if (sel) { sel.value = sv.dataset.setVendor; sel.dispatchEvent(new Event('change', { bubbles: true })); } sv.closest('[data-vendor-hint]').innerHTML = 'משתמש הספק נבחר – לוחצים "שמירה".'; return; }
     var ft = t.closest('[data-filter-toggle]'); if (ft) { var fb = ft.closest('.adm-filterbox'); fb.classList.toggle('open'); ft.setAttribute('aria-expanded', String(fb.classList.contains('open'))); return; }
     if (t.closest('[data-search-toggle]')) { var top = t.closest('.adm-top'); top.classList.toggle('search-open'); if (top.classList.contains('search-open')) top.querySelector('.adm-search input').focus(); return; }
     var rm = t.closest('[data-remove-row]'); if (rm) { rm.closest('[data-row]').remove(); return; }

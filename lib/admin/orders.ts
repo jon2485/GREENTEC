@@ -178,7 +178,7 @@ export async function userEdit(id: number, sp: Record<string, string> = {}) {
   if (VENDOR_TYPES.includes(u.type) || (await hasVendorProducts(id))) {
     const vs = await vendorSales(id, { page: +sp.sp_page || 1, per: 200, from: sp.sp_from, to: sp.sp_to });
     const first = vs.total - (vs.page - 1) * vs.per;
-    const rows = vs.items.map((it, i) => [String(first - i), `<a href="${A('orders', 'view', { id: it.order.id })}" dir="ltr">${esc(it.order.orderNumber || String(it.order.id))}</a>`, `<span dir="ltr">${dmyhm(it.order.paidAt || it.order.createdAt)}</span>`, esc(it.name), String(it.quantity), num(it.price),
+    const rows = vs.items.map((it, i) => [String(first - i), `<a href="${A('orders', 'view', { id: it.order.id })}" dir="ltr">${esc(it.order.orderNumber || String(it.order.id))}</a>`, `<span dir="ltr">${dmyhm(it.order.paidAt || it.order.createdAt)}</span>`, esc(it.name) + (it.order.isTest ? ' ' + badge('בדיקה', 'info') : ''), String(it.quantity), num(it.price),
       `<input type="checkbox" class="form-check-input" data-supplier-item="${it.id}" aria-label="שולם לספק" title="שולם לספק"${it.supplierStatus ? ' checked disabled' : ''}>`]);
     const qs = (p: number) => A('user', 'edit_user', { id, sp_page: p, sp_from: sp.sp_from || '', sp_to: sp.sp_to || '' }) + '#supplier';
     const nav = vs.pages > 1 ? `<div class="d-flex gap-2 align-items-center my-2">${vs.page > 1 ? `<a class="btn btn-sm btn-light" href="${qs(vs.page - 1)}">הקודם</a>` : ''}<span class="small">עמוד ${vs.page} מתוך ${vs.pages}</span>${vs.page < vs.pages ? `<a class="btn btn-sm btn-light" href="${qs(vs.page + 1)}">הבא</a>` : ''}</div>` : '';
