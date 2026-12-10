@@ -109,7 +109,7 @@ export async function listScreen(r: Resource, sp: Record<string, string>) {
     `<div class="d-flex gap-1 flex-wrap">${btn(A(r.am, r.editAc, { id: row.id }), 'עריכה', 'btn-light-primary')}${r.viewUrl ? btn(r.viewUrl(row), 'צפייה', 'btn-light') : ''}${r.model === 'campaign' ? btn(A('campaigns', 'statistics', { id: row.id }), 'דו"חות', 'btn-light') : ''}${r.deletable ? actBtn(AJ(r.am, 'delete_' + r.model, row.id), 'הסרה', 'להסיר את הרשומה?') : ''}</div>`,
   ])) + pager(A(r.am, r.ac, { q: sp.q }), page, Math.ceil(total / per), total);
   const reorder = r.model === 'orderStatus' ? btn(A('orders', 'reorder_status'), 'סידור מחדש', 'btn-light') : '';
-  return card(r.title, body, reorder + (r.creatable ? btn(A(r.am, r.editAc, { id: 0 }), 'הוספת ' + r.singular) : ''));
+  return card(r.title, body, reorder + (r.creatable ? btn(A(r.am, r.editAc, { id: 0 }), 'הוספת ' + r.singular, 'btn-success') : ''));
 }
 
 export async function editScreen(r: Resource, id: number) {

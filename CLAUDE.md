@@ -249,5 +249,10 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - <992px: every `table()` row is a card (`data-label` per cell; two per row on tablets), list filters fold behind
   "סינון וחיפוש" (`filterBar`), 44px touch targets, 16px inputs (no iOS zoom), sticky save bar above the bottom bar,
   tabs wrap. Order view: חיוג / וואטסאפ / מייל buttons. Dashboard: today's orders, revenue, pending, downloads, stock tiles.
+- Owner 2026-12-10 ("buttons/titles not clear, I can't find things"): buttons in the template's colours by role –
+  btn-primary = save/search/update (teal #22baa0), btn-success = add (purple #7a6fbe), btn-light = secondary (white, border),
+  btn-light-primary = open/view (blue outline), btn-light-danger = delete (red outline); `admin.js` adds an icon by the button's
+  wording. Bold page title with the group icon, card titles with a teal bar, tabs = navy bar with an icon per tab
+  (`TAB_ICONS` in `lib/admin/ui.ts`), menu search box ("איפה זה?") that ignores Hebrew final letters; Enter opens the first hit.
 - `tests/e2e/admin-mobile.spec.ts`: every menu screen + product/order/user card at 390 / 820 / 1440 – nothing wider than the
   window, no sideways tables below 992px; drawer, bottom bar, filter fold and compact sidebar work.

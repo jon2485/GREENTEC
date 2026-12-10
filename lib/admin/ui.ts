@@ -56,8 +56,14 @@ export const seoFields = (o: any) =>
 export const form = (action: string, inner: string, submit = 'שמירה', extra = '') =>
   `<form data-ajax action="${esc(action)}" method="post"${extra}>${inner}<div class="adm-savebar"><button type="submit" class="btn btn-primary px-4">${submit}</button></div></form>`;
 
+// an icon per tab, so the 14 product tabs can be told apart at a glance
+const TAB_ICONS: Record<string, string> = {
+  general: 'note', price: 'tag', cats: 'folder', props: 'list', images: 'picture', tasks: 'clock', seo: 'magnifier', related: 'link', labels: 'badge',
+  design: 'magic-wand', discounts: 'wallet', digital: 'cloud-upload', vars: 'layers', misc: 'options', filters: 'equalizer',
+  revenue: 'graph', finished: 'check', recent: 'eye', p1: 'user', p2: 'lock', p3: 'camera', prices: 'tag', weights: 'calculator', countries: 'globe',
+};
 export function tabs(id: string, list: [string, string, string][]) {
-  return `<ul class="nav nav-tabs adm-tabs" role="tablist">${list.map(([k, l], i) => `<li class="nav-item"><button type="button" class="nav-link${i === 0 ? ' active' : ''}" data-bs-toggle="tab" data-bs-target="#${id}-${k}" data-tab-key="${k}">${l}</button></li>`).join('')}</ul><div class="tab-content pt-3">${list.map(([k, , b], i) => `<div class="tab-pane fade${i === 0 ? ' show active' : ''}" id="${id}-${k}">${b}</div>`).join('')}</div>`;
+  return `<ul class="nav nav-tabs adm-tabs" role="tablist">${list.map(([k, l], i) => `<li class="nav-item"><button type="button" class="nav-link${i === 0 ? ' active' : ''}" data-bs-toggle="tab" data-bs-target="#${id}-${k}" data-tab-key="${k}">${TAB_ICONS[k] ? `<i class="icon-${TAB_ICONS[k]}" aria-hidden="true"></i>` : ''}<span>${l}</span></button></li>`).join('')}</ul><div class="tab-content pt-3">${list.map(([k, , b], i) => `<div class="tab-pane fade${i === 0 ? ' show active' : ''}" id="${id}-${k}">${b}</div>`).join('')}</div>`;
 }
 export const filterBar = (am: string, ac: string, inner: string) =>
   // on a phone the filters fold behind one "סינון וחיפוש" button (admin.js opens it when a filter is in use)

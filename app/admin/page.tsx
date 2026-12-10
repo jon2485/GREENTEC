@@ -68,7 +68,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
   <aside class="adm-side" id="admSide" aria-label="תפריט ניהול">
     <div class="adm-brand"><a href="/admin" aria-label="גרינטק – ניהול">${LOGO}${MINI}</a><button type="button" class="adm-side-close" data-side-close aria-label="סגירת התפריט"><i class="icon-close"></i></button></div>
     <div class="adm-profile"><span class="adm-avatar">${initial}</span><b>${esc(name)}</b><small>${user.type === 99 ? 'מנהל ראשי' : 'מנהל'}</small></div>
-    <nav class="adm-nav">${sidebar(am, ac)}</nav>
+    <div class="adm-navsearch"><i class="icon-magnifier" aria-hidden="true"></i><input type="search" placeholder="איפה זה? חיפוש מסך…" aria-label="חיפוש מסך בתפריט" data-nav-filter></div>
+    <nav class="adm-nav">${sidebar(am, ac)}<p class="adm-nav-none" hidden>לא נמצא מסך בשם הזה</p></nav>
   </aside>
   <div class="adm-backdrop" data-side-close></div>
   <div class="adm-main">
@@ -81,7 +82,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       <a href="/" target="_blank" class="adm-icon-btn adm-site-link" title="צפייה באתר" aria-label="צפייה באתר"><i class="icon-screen-desktop"></i></a>
       <div class="adm-usermenu"><button type="button" data-usermenu aria-expanded="false"><span class="adm-avatar sm">${initial}</span><span class="adm-username">${esc(name)}</span><i class="icon-arrow-down"></i></button><div class="adm-usermenu-list" hidden><a href="${A('admin', 'profile')}"><i class="icon-user"></i> הפרופיל שלי</a><a href="/" target="_blank"><i class="icon-screen-desktop"></i> צפייה באתר</a><a href="/admin/adminAjax/admin/logout"><i class="icon-logout"></i> התנתקות</a></div></div>
     </header>
-    <div class="adm-pagehead"><h1>${title ? esc(title) : 'מערכת ניהול'}</h1>${crumbs}</div>
+    <div class="adm-pagehead"><h1><i class="icon-${g?.icon || (am === 'dashboard' ? 'home' : 'doc')}" aria-hidden="true"></i><span>${title ? esc(title) : 'מערכת ניהול'}</span></h1>${crumbs}</div>
     <main class="adm-content">${body}</main>
   </div>
   <nav class="adm-bottom" aria-label="קיצורי דרך">${bottom}</nav>

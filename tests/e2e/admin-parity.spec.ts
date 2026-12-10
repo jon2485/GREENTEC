@@ -153,3 +153,15 @@ test('ניהול הזמנות: חיפוש לפי עיר הלקוח (גם "תל �
   expect(await page.locator('#admCities option').count()).toBeGreaterThan(0);
   await db.order.deleteMany({ where: { id: { in: [a.id, b.id] } } });
 });
+
+test('חיפוש מסך בתפריט: "קופון" (אות סופית) מוצא את "ניהול קופונים", Enter פותח אותו', async ({ page }) => {
+  await loginAdmin(page);
+  await page.goto('/admin');
+  await page.fill('[data-nav-filter]', 'קופון');
+  await expect(page.locator('.adm-nav a', { hasText: 'ניהול קופונים' })).toBeVisible();
+  await expect(page.locator('.adm-nav a', { hasText: 'ניהול הזמנות' })).toBeHidden();
+  await page.locator('[data-nav-filter]').press('Enter');
+  await expect(page).toHaveURL(/am=coupons&ac=manage/);
+  // every button gets an icon by what it does
+  await expect(page.locator('.adm-card .btn-success i.icon-plus').first()).toBeVisible();
+});

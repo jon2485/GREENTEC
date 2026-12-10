@@ -225,3 +225,68 @@ function admSide(open) {
   // bottom bar "הוספת מוצר" → the quick-add form on the products list
   if (location.hash === '#add') { var q = document.querySelector('form[action*="create_quickly"] input[name="name"]'); if (q) { q.scrollIntoView({ block: 'center' }); setTimeout(function () { q.focus(); }, 150); } }
 })();
+
+// ---- an icon on every button, chosen by its wording, so save / add / delete / edit / view look different at a glance ----
+(function () {
+  var RULES = [
+    [/^(שמירה|שמירת|עדכון|שינוי סטטוס|החלה|אישור|כניסה)/, 'check'],
+    [/^(חיפוש|סינון)/, 'magnifier'],
+    [/^איפוס/, 'refresh'],
+    [/^(חזרה|הקודם)/, 'arrow-right'],
+    [/^(הבא)$/, 'arrow-left'],
+    [/^(מחיקה|מחיקת|הסרה|הסרת|העברה לסל|ריקון)/, 'trash'],
+    [/^(עריכה|עריכת)/, 'pencil'],
+    [/^(צפייה|תצוגה|הצגה)/, 'eye'],
+    [/^(\+\s*|הוספה|הוספת|יצירת|חדש)/, 'plus'],
+    [/^(ייצוא|PDF|Excel|דוח|דו"ח)/, 'doc'],
+    [/^(הורדה|הורדת)/, 'cloud-download'],
+    [/^(העלאה|העלאת|ייבוא|הרצת ייבוא)/, 'cloud-upload'],
+    [/^(כרטיס|משתמש)/, 'user'],
+    [/^(סידור|לראש)/, 'list'],
+    [/^(פריטים|מוצרים)/, 'bag'],
+    [/^(שחזור)/, 'action-undo'],
+    [/^(התעלמות)/, 'close'],
+    [/^(הפניה)/, 'share-alt'],
+    [/^(הפעלת|הרצה)/, 'control-play'],
+  ];
+  function deco(root) {
+    (root || document).querySelectorAll('.adm-main .btn, .adm-login .btn').forEach(function (b) {
+      if (b.dataset.ico || b.querySelector('i,svg,img') || b.closest('.adm-tabs')) return;
+      var t = (b.textContent || '').trim(); if (!t || t.length > 40) return;
+      if (b.tagName === 'A' && /^עדכון/.test(t)) { b.dataset.ico = '1'; b.insertAdjacentHTML('afterbegin', '<i class="icon-pencil" aria-hidden="true"></i>'); return; } // a link named "עדכון" opens an editor
+      for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(t)) {
+        b.dataset.ico = '1';
+        if (/^\+\s*/.test(t)) { for (var n = b.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && /\+/.test(n.nodeValue)) { n.nodeValue = n.nodeValue.replace(/^\s*\+\s*/, ''); break; } }
+        b.insertAdjacentHTML('afterbegin', '<i class="icon-' + RULES[i][1] + '" aria-hidden="true"></i>');
+        break;
+      }
+    });
+  }
+  deco();
+  new MutationObserver(function (m) { m.forEach(function (r) { r.addedNodes.forEach(function (n) { if (n.nodeType === 1) deco(n.parentNode || n); }); }); }).observe(document.body, { childList: true, subtree: true });
+})();
+
+// ---- menu search: type part of a screen name, matching screens are shown with their groups opened ----
+(function () {
+  var q = document.querySelector('[data-nav-filter]'); if (!q) return;
+  var groups = [].slice.call(document.querySelectorAll('.adm-nav-group')), none = document.querySelector('.adm-nav-none');
+  var keep = groups.map(function (g) { return g.classList.contains('open'); });
+  // Hebrew final letters: "קופון" must find "קופונים"
+  var N = function (x) { return x.replace(/ך/g, 'כ').replace(/ם/g, 'מ').replace(/ן/g, 'נ').replace(/ף/g, 'פ').replace(/ץ/g, 'צ').replace(/["'״׳]/g, '').toLowerCase(); };
+  q.addEventListener('input', function () {
+    var v = N(q.value.trim()), any = false;
+    groups.forEach(function (g, gi) {
+      var head = g.querySelector('.adm-nav-head span'), links = [].slice.call(g.querySelectorAll('ul a'));
+      links.forEach(function (a) { if (!a.dataset.t) a.dataset.t = a.textContent; a.textContent = a.dataset.t; });
+      if (!v) { g.hidden = false; links.forEach(function (a) { a.parentNode.hidden = false; }); g.classList.toggle('open', keep[gi]); return; }
+      var gm = head && N(head.textContent).indexOf(v) > -1, hit = 0;
+      links.forEach(function (a) {
+        var i = N(a.dataset.t).indexOf(v), m = i > -1 || gm; a.parentNode.hidden = !m;
+        if (m) { hit++; if (i > -1 && N(a.dataset.t).length === a.dataset.t.length) { a.textContent = ''; a.append(a.dataset.t.slice(0, i)); var mk = document.createElement('mark'); mk.textContent = a.dataset.t.slice(i, i + v.length); a.append(mk, a.dataset.t.slice(i + v.length)); } }
+      });
+      var show = hit > 0 || (gm && !links.length); g.hidden = !show; g.classList.toggle('open', show && links.length > 0); if (show) any = true;
+    });
+    if (none) none.hidden = any || !v;
+  });
+  q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var a = document.querySelector('.adm-nav-group:not([hidden]) li:not([hidden]) a, .adm-nav-group:not([hidden]) > a.adm-nav-head'); if (a) { e.preventDefault(); location.href = a.href; } } });
+})();
