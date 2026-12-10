@@ -66,6 +66,8 @@ async function collect() {
   // originals listed in the legacy admin export (backup copies, not referenced by the DB)
   const p = join(process.cwd(), 'data', 'legacy-admin-full.json.gz');
   if (existsSync(p)) { const d = JSON.parse(gunzipSync(readFileSync(p)).toString('utf8')); for (const x of d.products || []) for (const u of x.imgs || []) if (isLegacy(u)) urls.add(u); }
+  // the storefront shows product cards with the medium thumbnail of each large image (lib/render.ts thumb())
+  for (const u of [...urls]) if (u.includes('/resized/large/')) urls.add(u.replace('/resized/large/', '/resized/medium/'));
   return [...urls];
 }
 

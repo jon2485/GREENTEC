@@ -131,6 +131,11 @@ export async function GET(req: Request) {
     const al = await db.legacyUserAlias.findMany({ select: { legacyId: true } }).catch(() => [] as any[]);
     return json(req, { ids: [...us.map((x) => x.legacyId), ...(al as any[]).map((x) => x.legacyId)], suppliers: us.filter((x) => [50, 80].includes(x.type)).map((x) => x.legacyId) });
   }
+  if (what === 'imagecopy') { // copy every legacy image into the bucket now, while the legacy server still answers (start=1 starts the job)
+    const { startImageMigration, imageStatus } = await import('@/lib/imageMigration');
+    const st: any = u.searchParams.get('start') ? await startImageMigration() : await imageStatus();
+    return json(req, { ...st, errors: (st.errors || []).slice(0, 20) });
+  }
   if (what === 'readiness') { // go-live checklist: flags only, never a secret value
     const has = (...k: string[]) => k.every((x) => !!process.env[x]);
     const { imageStatus } = await import('@/lib/imageMigration');
