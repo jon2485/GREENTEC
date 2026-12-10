@@ -212,8 +212,9 @@
       const live = (opt.full ? await dt('/orders/admin_orders_list') : (await dtPart('/orders/admin_orders_list', 0, opt.recent || 4000)).data).map(liveOrderRow); const byId = new Map(live.map((o) => [o.id, o]));
       const todo = []; S.counts.why = {};
       for (let i = 0; i < live.length; i += 5000) {
-        const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'orderDiff', records: live.slice(i, i + 5000).map((o) => ({ id: o.id, pay: o.paymentStatus, st: o.orderStatus, total: o.total })) }) }).then((x) => x.json());
-        todo.push(...(r.ids || [])); for (const [k, v] of Object.entries(r.why || {})) S.counts.why[k] = (S.counts.why[k] || 0) + v;
+        const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'orderDiff', records: live.slice(i, i + 5000).map((o) => ({ id: o.id, pay: o.paymentStatus, st: o.orderStatus, total: o.total })) }) }).then((x) => x.json()).catch((e) => ({ error: String(e.message) }));
+        if (!Array.isArray(r.ids)) throw new Error('orderDiff: ' + JSON.stringify(r).slice(0, 80)); // never treat a failed answer as "nothing changed"
+        todo.push(...r.ids); for (const [k, v] of Object.entries(r.why || {})) S.counts.why[k] = (S.counts.why[k] || 0) + v;
       }
       S.counts.liveOrders = live.length; S.counts.ordersNewOrChanged = todo.length; S.progress.orders = { done: 0, total: todo.length };
       for (let i = 0; i < todo.length; i += 50) {
