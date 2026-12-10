@@ -82,3 +82,24 @@ export async function mailMemo(orderId: number, text: string) {
     return await send(o, `עדכון להזמנה ${num(o)} – גרינטק`, 'עדכון להזמנה שלך', body);
   } catch { return false; }
 }
+
+/** Safety net: a paid download whose file was never uploaded (or a bundle component without a file) → e-mail the shop at once,
+ *  so the team can upload it / send it. The customer already sees "הקובץ יהיה זמין להורדה בקרוב" in the personal area. */
+export async function alertMissingFiles(orderId: number) {
+  try {
+    const o = await db.order.findUnique({ where: { id: orderId }, select: { id: true, orderNumber: true, isTest: true, items: { select: { id: true, name: true, mode: true, product: { select: { id: true, name: true, digitalFile: true, onlyDigital: true, bundleItems: { select: { product: { select: { id: true, name: true, digitalFile: true } } } } } } } } } });
+    if (!o) return false;
+    const missing: { id: number; name: string }[] = [];
+    for (const i of o.items) {
+      const p = i.product; if (!p || !(i.mode === 'digital' || i.mode === 'both' || p.onlyDigital)) continue;
+      const parts = p.bundleItems.length ? [p, ...p.bundleItems.map((b) => b.product)] : [p];
+      const with_ = parts.filter((x) => x.digitalFile);
+      if (!with_.length) missing.push({ id: p.id, name: p.name }); else if (p.bundleItems.length) for (const b of p.bundleItems) if (!b.product.digitalFile) missing.push({ id: b.product.id, name: b.product.name });
+    }
+    if (!missing.length) return false;
+    const to = ((await db.setting.findUnique({ where: { key: 'email' } }))?.value || '').trim() || 'sales@greentec.co.il';
+    const list = missing.map((m) => `<li><a href="${esc(SITE)}/admin?am=products&ac=edit&id=${m.id}#digital">${esc(m.name)}</a> (#${m.id})</li>`).join('');
+    const body = `<p>בהזמנה <b dir="ltr">${esc(num(o))}</b>${o.isTest ? ' [הזמנת בדיקה]' : ''} נקנתה הורדה של מוצר שאין לו קובץ באתר:</p><ul>${list}</ul><p>הלקוח רואה באזור האישי "הקובץ יהיה זמין להורדה בקרוב". ברגע שתעלו את הקובץ (עריכת מוצר → קבצים דיגיטליים) כפתור ההורדה יופיע אצלו מעצמו.</p>${button(`${SITE}/admin?am=orders&ac=view&id=${o.id}`, 'לצפייה בהזמנה')}`;
+    return await sendMail(to, `נדרש קובץ להורדה – הזמנה ${num(o)}`, wrap('נמכר מוצר דיגיטלי בלי קובץ', body), '').catch(() => false);
+  } catch { return false; }
+}

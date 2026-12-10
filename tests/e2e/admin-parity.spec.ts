@@ -242,3 +242,11 @@ test('שדה תמונה: "בחירה" פותח את רשימת התמונות ש
   const logo = page.locator('input[name="logo"]');
   if (await logo.inputValue()) { await logo.locator('xpath=ancestor::div[contains(@class,"mb-3")][1]').locator('[data-clear-field]').click(); await expect(logo).toHaveValue(''); }
 });
+
+test('מוצרים: סינון "חסר – היה באתר הישן" מציג רק מוצרים בלי קובץ', async ({ page }) => {
+  await loginAdmin(page); await page.goto('/admin?am=products&ac=manage&digital=2');
+  await expect(page.locator('select[name="digital"]')).toHaveValue('2');
+  const ids = await page.locator('table tbody tr td:first-child').allInnerTexts();
+  const nums = ids.map((x) => +x.replace(/\D/g, '')).filter(Boolean).slice(0, 20);
+  if (nums.length) expect(await db.product.count({ where: { id: { in: nums }, NOT: { digitalFile: '' } } })).toBe(0);
+});

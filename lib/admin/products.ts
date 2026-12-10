@@ -33,6 +33,7 @@ export async function productsManage(sp: Record<string, string>) {
   if (sp.pmin || sp.pmax) where.price = { ...(sp.pmin ? { gte: +sp.pmin } : {}), ...(sp.pmax ? { lte: +sp.pmax } : {}) };
   if (sp.digital === '1') where.NOT = { digitalFile: '' };
   if (sp.digital === '0') where.digitalFile = '';
+  if (sp.digital === '2') { where.digitalFile = ''; where.id = { in: await legacyFileIds() }; } // had a file on the legacy site – still to upload
   const per = 50; const page = Math.max(1, +sp.page || 1);
   const sortMap: Record<string, any> = { id: { id: 'desc' }, name: { name: 'asc' }, sort: { sort: 'asc' }, upd: { updatedAt: 'desc' } };
   const [rows, total, cats] = await Promise.all([
@@ -41,7 +42,7 @@ export async function productsManage(sp: Record<string, string>) {
   ]);
   const filters = filterBar('products', 'manage', fcol('pid', 'ID', sp.pid, 'number', 'col-4 col-md-1') + fcol('name', 'שם', sp.name) + fcol('sku', 'מק״ט', sp.sku) + fcolSel('cat', 'קטגוריה', sp.cat, cats, 'col-12 col-md-3') +
     fcol('pmin', 'ממחיר', sp.pmin, 'number', 'col-3 col-md-1') + fcol('pmax', 'עד מחיר', sp.pmax, 'number', 'col-3 col-md-1') + fcolSel('status', 'סטטוס', sp.status, STATUS, 'col-6 col-md-1') +
-    fcolSel('digital', 'קובץ דיגיטלי', sp.digital, [['1', 'קיים'], ['0', 'חסר']], 'col-6 col-md-1') + fcolSel('sort', 'מיון', sp.sort, [['id', 'חדש'], ['name', 'שם'], ['sort', 'סידור'], ['upd', 'עודכן']], 'col-6 col-md-1'));
+    fcolSel('digital', 'קובץ דיגיטלי', sp.digital, [['1', 'קיים'], ['0', 'חסר'], ['2', 'חסר – היה באתר הישן']], 'col-6 col-md-1') + fcolSel('sort', 'מיון', sp.sort, [['id', 'חדש'], ['name', 'שם'], ['sort', 'סידור'], ['upd', 'עודכן']], 'col-6 col-md-1'));
   const quick = `<form data-ajax action="${AJ('products', 'create_quickly')}" class="row g-2 align-items-end mb-3 adm-quick"><div class="col-12 col-md-4"><input class="form-control form-control-sm" name="name" placeholder="שם המוצר החדש" required></div><div class="col-12 col-md-4"><select class="form-select form-select-sm" name="categoryId">${cats.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div><div class="col-auto"><button class="btn btn-sm btn-success">הוספת מוצר</button></div></form>`;
   const qs = Object.fromEntries(Object.entries(sp).filter(([k]) => k !== 'page' && k !== 'am' && k !== 'ac'));
   const body = quick + filters + table(['ID', '', 'שם המוצר', 'קטגוריה', 'מחיר', 'סטטוס', 'מק"ט', 'סידור', 'הצג בדף הבית', 'פעולות'], rows.map((p) => [
@@ -494,4 +495,14 @@ export function variantsFromForm(f: FormData, oldJson: string): string {
   const out: any = { groups, combos, props }; if ((old as any).def != null) out.def = (old as any).def;
   const same = JSON.stringify(canon(out)) === JSON.stringify(canon({ groups: old.groups, combos: old.combos, props: old.props, ...((old as any).def != null ? { def: (old as any).def } : {}) }));
   return same ? oldJson : JSON.stringify(out);
+}
+
+// products that had a digital file on the legacy site (legacy admin export) – for the "חסר – היה באתר הישן" filter
+let LEGACY_FILES: number[] | null = null;
+async function legacyFileIds() {
+  if (LEGACY_FILES) return LEGACY_FILES;
+  const { readFileSync, existsSync } = await import('node:fs'); const { gunzipSync } = await import('node:zlib'); const { join } = await import('node:path');
+  const p = join(process.cwd(), 'data', 'legacy-admin-full.json.gz');
+  LEGACY_FILES = existsSync(p) ? (JSON.parse(gunzipSync(readFileSync(p)).toString('utf8')).products || []).filter((x: any) => x.hasFile).map((x: any) => +x.id) : [];
+  return LEGACY_FILES!;
 }

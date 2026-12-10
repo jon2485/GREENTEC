@@ -11,6 +11,7 @@ export async function completeOrder(orderId: number, reference = '', payCard = '
   await grantForOrder(o.id);
   for (const i of o.items) if (i.productId && i.mode !== 'digital' && i.mode !== 'link') await db.$executeRaw`UPDATE "Product" SET "quantity" = GREATEST("quantity" - ${i.quantity}, 0) WHERE "id" = ${i.productId} AND "quantity" IS NOT NULL`;
   await mailOrderConfirmation(o.id); // first payment only (never on a repeated callback)
+  await (await import('./orderMail')).alertMissingFiles(o.id); // a download sold before its file was uploaded → tell the team
   if (!o.isTest) await (await import('./greenInvoice')).issueInvoice(o.id).catch(() => null); // חשבונית מס / קבלה (off unless GREENINVOICE_MODE is set)
   return o;
 }
