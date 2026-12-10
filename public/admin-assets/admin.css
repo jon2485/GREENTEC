@@ -86,3 +86,28 @@ tr.dragging { opacity: .4; }
 .adm-cal-ev{display:flex;justify-content:space-between;gap:4px;background:#eef2d6;border-radius:4px;padding:1px 4px;margin-top:3px;line-height:1.3}
 .adm-cal-ev .btn{font-size:12px;line-height:1;color:#a33;text-decoration:none}
 @media (max-width:640px){.adm-cal-day{min-height:54px;padding:2px 3px}.adm-cal-ev span{display:none}.adm-cal-ev{width:8px;height:8px;padding:0;border-radius:50%;background:#8a9a10}.adm-cal-ev .btn{display:none}}
+
+/* phone: tabs wrap into rows (all 14 product tabs visible), table rows become labelled cards */
+.adm-tabs { flex-wrap: nowrap; overflow-x: auto; }
+@media (max-width: 767px) {
+  .adm-tabs { flex-wrap: wrap; overflow: visible; gap: 6px; border-bottom: 0; }
+  .adm-tabs .nav-link { border: 1px solid #e4e6ef !important; border-radius: 8px !important; padding: 6px 10px; font-size: 14px; margin: 0; }
+  .adm-tabs .nav-link.active { background: #3e97ff; color: #fff; border-color: #3e97ff !important; }
+  .table-responsive:has(> .adm-table) { overflow: visible; }
+  .adm-table, .adm-table tbody, .adm-table tr, .adm-table td { display: block; width: 100%; }
+  .adm-table thead tr { display: flex; }
+  .adm-table thead th { display: none; }
+  .adm-table thead th:has(input) { display: block; border: 0; }
+  .adm-table tbody tr { border: 1px solid #eef0f8; border-radius: 10px; margin-bottom: 10px; padding: 6px 10px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .adm-table tbody td { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; padding: 5px 0; text-align: left; min-height: 0; }
+  .adm-table tbody td { overflow-wrap: anywhere; }
+  .adm-table tbody td > * { max-width: 70%; min-width: 0; }
+  .adm-checklist, .adm-checklist-wide { columns: auto; }
+  .adm-table tbody td[data-label]::before { content: attr(data-label); color: #99a1b7; font-size: 13px; text-align: right; flex: 0 0 auto; }
+  .adm-table tbody td:empty { display: none; }
+  .adm-table tbody td[colspan] { justify-content: center; }
+  .adm-table tbody td form { flex-wrap: wrap; min-width: 0 !important; }
+  .adm-table tbody td .btn { white-space: nowrap; }
+}
+.adm-nf-act { min-width: 260px; }
+@media (max-width: 767px) { .adm-nf-act { min-width: 0; flex: 1 1 auto; max-width: none !important; } .adm-nf-act input { min-width: 0; } }

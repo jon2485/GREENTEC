@@ -17,7 +17,7 @@ export async function notFoundScreen(sp: Record<string, string>) {
     String(r.hits), r.botHits ? `${r.botHits}` : '0', dt(r.firstAt), dt(r.lastAt),
     r.referer ? `<span class="small text-muted" dir="ltr">${esc(r.referer.replace(/^https?:\/\//, '').slice(0, 60))}</span>` : '',
     kind === 'page'
-      ? `<form data-ajax action="${AJ('seo', 'nf_redirect', r.id)}" class="d-flex gap-1" style="min-width:280px"><input class="form-control form-control-sm" name="to" placeholder="/הכתובת-החדשה" dir="ltr" required><button class="btn btn-sm btn-primary">הפניה</button></form><div class="mt-1">${actBtn(AJ('seo', 'nf_ignore', r.id), 'התעלמות', '')}</div>`
+      ? `<div class="adm-nf-act"><form data-ajax action="${AJ('seo', 'nf_redirect', r.id)}" class="d-flex gap-1"><input class="form-control form-control-sm" name="to" placeholder="/הכתובת-החדשה" dir="ltr" required><button class="btn btn-sm btn-primary">הפניה</button></form><div class="mt-1">${actBtn(AJ('seo', 'nf_ignore', r.id), 'התעלמות', '')}</div></div>`
       : actBtn(AJ('seo', 'nf_ignore', r.id), 'התעלמות', ''),
   ]));
   return card('דפים שלא נמצאו (404)', bar + help + (rows.length ? body : `<p class="mb-0">${badge('אין', 'success')} לא נרשמו כתובות שלא נמצאו.</p>`));

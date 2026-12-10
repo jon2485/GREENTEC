@@ -17,7 +17,9 @@ export const actBtn = (url: string, label: string, confirmMsg = '', cls = 'btn-l
   `<button type="button" class="btn btn-sm ${cls}" data-act="${esc(url)}"${confirmMsg ? ` data-confirm="${esc(confirmMsg)}"` : ''}>${label}</button>`;
 
 export function table(head: string[], rows: string[][], cls = '') {
-  return `<div class="table-responsive"><table class="table table-hover align-middle adm-table ${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}" class="text-center text-muted py-4">אין נתונים להצגה</td></tr>`}</tbody></table></div>`;
+  // data-label: on a phone (admin.css) every row becomes a card and each cell shows its column name
+  const lab = head.map((h) => String(h).replace(/<[^>]*>/g, '').replace(/"/g, '&quot;').trim());
+  return `<div class="table-responsive"><table class="table table-hover align-middle adm-table ${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr>${r.map((c, i) => `<td${lab[i] ? ` data-label="${lab[i]}"` : ''}>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}" class="text-center text-muted py-4">אין נתונים להצגה</td></tr>`}</tbody></table></div>`;
 }
 
 export function pager(base: string, page: number, pages: number, total: number) {
@@ -55,7 +57,7 @@ export const form = (action: string, inner: string, submit = 'שמירה', extra
   `<form data-ajax action="${esc(action)}" method="post"${extra}>${inner}<div class="adm-savebar"><button type="submit" class="btn btn-primary px-4">${submit}</button></div></form>`;
 
 export function tabs(id: string, list: [string, string, string][]) {
-  return `<ul class="nav nav-tabs adm-tabs flex-nowrap overflow-auto" role="tablist">${list.map(([k, l], i) => `<li class="nav-item"><button type="button" class="nav-link${i === 0 ? ' active' : ''}" data-bs-toggle="tab" data-bs-target="#${id}-${k}" data-tab-key="${k}">${l}</button></li>`).join('')}</ul><div class="tab-content pt-3">${list.map(([k, , b], i) => `<div class="tab-pane fade${i === 0 ? ' show active' : ''}" id="${id}-${k}">${b}</div>`).join('')}</div>`;
+  return `<ul class="nav nav-tabs adm-tabs" role="tablist">${list.map(([k, l], i) => `<li class="nav-item"><button type="button" class="nav-link${i === 0 ? ' active' : ''}" data-bs-toggle="tab" data-bs-target="#${id}-${k}" data-tab-key="${k}">${l}</button></li>`).join('')}</ul><div class="tab-content pt-3">${list.map(([k, , b], i) => `<div class="tab-pane fade${i === 0 ? ' show active' : ''}" id="${id}-${k}">${b}</div>`).join('')}</div>`;
 }
 export const filterBar = (am: string, ac: string, inner: string) =>
   `<form method="get" action="/admin" class="adm-filters row g-2 align-items-end mb-3"><input type="hidden" name="am" value="${esc(am)}"><input type="hidden" name="ac" value="${esc(ac)}">${inner}<div class="col-auto"><button class="btn btn-sm btn-primary">חיפוש</button> <a class="btn btn-sm btn-light" href="${esc(A(am, ac))}">איפוס</a></div></form>`;

@@ -230,3 +230,6 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - `lib/notFoundLog.ts` counts in memory and writes every ~20 s (one upsert per address); attack probes (.php/.env/wp-…) and
   /api, /_next, /admin are not logged; one-off addresses unseen for 90 days are pruned daily.
 - After the DNS switch, check this screen daily for the first two weeks (cutover checklist §12 step 6).
+- Admin on a phone (2026-12-10): below 768px every `table()` row is a card (`data-label` per cell, `admin.css`), tabs wrap
+  (all 14 product tabs visible), checklists are one column. `tests/e2e/admin-mobile.spec.ts` checks every menu screen +
+  product/order/user card at phone width: nothing wider than the screen.
