@@ -50,9 +50,10 @@ test.describe('התאמה לניהול הישן', () => {
   });
 
   test('מוצר: שדות מאפיינים (רוחב, אורך, מידה, אריזות) ומוצר קופה מוצע בקופה', async ({ page, browser, watch }) => {
+    test.skip(test.info().project.name !== 'desktop', 'changes a shared product – run once, not in parallel on both projects');
     // a download in the cart (never limited by stock, so other tests changing quantities can't empty it)
     const p = await db.product.findFirst({ where: { status: 1, digitalPrice: { gt: 0 }, variantsJson: '' }, orderBy: { id: 'asc' } });
-    const offer = await db.product.findFirst({ where: { status: 1, id: { not: p!.id }, variantsJson: '', OR: [{ quantity: null }, { quantity: { gt: 0 } }] }, orderBy: { id: 'desc' } }); // in stock: a sold-out item is never offered
+    const offer = await db.product.findFirst({ where: { status: 1, id: { not: p!.id }, variantsJson: '', OR: [{ quantity: null }, { quantity: { gt: 0 } }] }, orderBy: { id: 'asc' }, skip: 7 }); // in stock (a sold-out item is never offered); an old catalog item, not one other tests create
     const before = { ...offer! };
     try {
       await loginAdmin(page);
@@ -229,4 +230,15 @@ test('כתובות העריכה של המערכת הישנה נפתחות (manag
   // and the lists link to them
   await page.goto('/admin?am=pages&ac=manage');
   await expect(page.locator('a[href*="ac=manage_page"]').first()).toBeVisible();
+});
+
+test('שדה תמונה: "בחירה" פותח את רשימת התמונות שהועלו, "הסרה" מנקה את השדה', async ({ page }) => {
+  await loginAdmin(page); await page.goto('/admin?am=configs&ac=system');
+  const box = page.locator('input[name="logo"]').locator('xpath=ancestor::div[contains(@class,"mb-3")][1]');
+  await box.locator('[data-pick-image]').click();
+  await expect(page.locator('.adm-picker-box')).toBeVisible();
+  await page.locator('.adm-picker-box [data-close]').click();
+  await expect(page.locator('.adm-picker-ov')).toHaveCount(0);
+  const logo = page.locator('input[name="logo"]');
+  if (await logo.inputValue()) { await logo.locator('xpath=ancestor::div[contains(@class,"mb-3")][1]').locator('[data-clear-field]').click(); await expect(logo).toHaveValue(''); }
 });

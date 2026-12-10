@@ -269,5 +269,7 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   "הבא", property lists overview, label "צפייה".
 - סטטיסטיקת מוצרים = last 90 days from `ProductStatDay` (views, added to cart, wishlist – carts/wishes were never counted before).
 - `tests/e2e/admin-actions.spec.ts`: every screen – tabs open, internal links answer 200, save forms post to adminAjax, no JS errors.
+- Image fields have "בחירה" (pick an image already uploaded to the bucket, `adminAjax/media/list`, legacy file manager) next to
+  "בחירת תמונה / שינוי / הסרה". Checkout offers: filtered first, then the first 3 that qualify.
 - Still different on purpose: "עריכה באתר" (legacy front-end editor), "מחק הכל", "התחברות" (login as user), GoogleShopping list
   (one feed), coupons start from zero (agreed), legacy "תוספת מחיר" = the 3 prices (agreed).

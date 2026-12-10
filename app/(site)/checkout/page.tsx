@@ -17,8 +17,8 @@ export default async function Checkout({ searchParams }: { searchParams: Promise
   // "מוצר קופה" (legacy): products offered here for an extra price once the cart reaches their sum
   const base = v.items.filter((i: any) => i.mode !== 'checkout').reduce((a: number, i: any) => a + i.total, 0);
   const inCart = new Set(v.items.map((i: any) => i.product.id));
-  const offers = base ? (await db.product.findMany({ where: { status: 1, checkoutProduct: true, checkoutPrice: { not: null } }, take: 3, orderBy: { id: 'asc' } }))
-    .filter((p: any) => !inCart.has(p.id) && (p.checkoutCartSum == null || base >= Number(p.checkoutCartSum)) && p.quantity !== 0) : [];
+  const offers = base ? (await db.product.findMany({ where: { status: 1, checkoutProduct: true, checkoutPrice: { not: null } }, take: 50, orderBy: { id: 'asc' } }))
+    .filter((p: any) => !inCart.has(p.id) && (p.checkoutCartSum == null || base >= Number(p.checkoutCartSum)) && p.quantity !== 0).slice(0, 3) : []; // filter first, then the first 3 that qualify
   const offerBox = offers.length ? `<div class="gt-offer mb-3">${offers.map((p: any) => `<div class="d-flex align-items-center gap-3"><div class="flex-grow-1"><b>${esc(p.name)}</b><div class="small text-secondary">תוספת מיוחדת להזמנה הזו – ${money(Number(p.checkoutPrice))}</div></div><button type="button" class="btn btn-primary btn-sm" data-gt-offer="${p.id}">הוספה</button></div>`).join('')}</div>` : '';
   const countries = v.needsShipping ? (await db.country.findMany({ where: { active: true } })).filter((c) => c.code).sort((a, b) => (a.code === 'IL' ? -1 : b.code === 'IL' ? 1 : a.name.localeCompare(b.name, 'he'))) : [];
   const qs = (o: Record<string, string | number | undefined>) => { const q = new URLSearchParams(); const all = { coupon: sp.coupon, country: v.country === 'IL' ? undefined : v.country, shipping: sp.shipping, ...o }; for (const [k, x] of Object.entries(all)) if (x !== undefined && x !== '') q.set(k, String(x)); return '?' + q.toString(); };

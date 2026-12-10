@@ -4,6 +4,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var toastT;
+  window.__admToast = function (m, ok) { toast(m, ok); };
   function toast(msg, ok) {
     var t = $('#admToast'); if (!t) { alert(msg); return; }
     t.textContent = msg; t.className = 'adm-toast show ' + (ok ? 'ok' : 'err');
@@ -42,6 +43,7 @@
     if (t.closest('[data-nav-toggle]')) { var gr = t.closest('.adm-nav-group'); gr.classList.toggle('open'); t.closest('[data-nav-toggle]').setAttribute('aria-expanded', String(gr.classList.contains('open'))); return; }
     if (t.closest('[data-side-toggle]')) { admSide(); return; }
     if (t.closest('[data-side-close]')) { admSide(false); return; }
+    var pk = t.closest('[data-pick-image]'); if (pk) { pickImage(pk); return; }
     var cf = t.closest('[data-clear-field]'); if (cf) { var box = cf.closest('.mb-3'); var inp = box.querySelector('input[name="' + cf.dataset.clearField + '"]'); if (inp) inp.value = ''; var im = box.querySelector('img'); if (im) im.remove(); cf.remove(); return; }
     var sv = t.closest('[data-set-vendor]'); if (sv) { var sel = sv.closest('form').querySelector('select[name="vendor"]'); if (sel) { sel.value = sv.dataset.setVendor; sel.dispatchEvent(new Event('change', { bubbles: true })); } sv.closest('[data-vendor-hint]').innerHTML = 'משתמש הספק נבחר – לוחצים "שמירה".'; return; }
     var ft = t.closest('[data-filter-toggle]'); if (ft) { var fb = ft.closest('.adm-filterbox'); fb.classList.toggle('open'); ft.setAttribute('aria-expanded', String(fb.classList.contains('open'))); return; }
@@ -301,3 +303,18 @@ function admSide(open) {
   }
   open(); window.addEventListener('hashchange', open);
 })();
+
+// "בחירה" next to an image field: choose one of the images already uploaded (like the legacy file manager)
+function pickImage(btn) {
+  var box = btn.closest('.mb-3'), input = box.querySelector('input[name="' + btn.dataset.pickImage + '"]');
+  var ov = document.createElement('div'); ov.className = 'adm-picker-ov';
+  ov.innerHTML = '<div class="adm-picker-box" role="dialog" aria-label="בחירת תמונה"><div class="d-flex justify-content-between align-items-center mb-2"><b>בחירת תמונה</b><button type="button" class="btn btn-sm btn-light" data-close>סגירה</button></div><input type="search" class="form-control form-control-sm mb-2" placeholder="סינון לפי שם קובץ"><div class="adm-picker-grid"><p class="text-muted">טוען…</p></div></div>';
+  document.body.appendChild(ov);
+  var close = function () { ov.remove(); };
+  ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('[data-close]')) close(); var im = e.target.closest('[data-url]'); if (im) { input.value = im.dataset.url; var pv = box.querySelector('img.adm-thumb'); if (!pv) { pv = document.createElement('img'); pv.className = 'adm-thumb mt-2'; box.appendChild(pv); } pv.src = im.dataset.url; (window.__admToast || function () {})('נבחרה תמונה. לחצו "שמירה".', true); close(); } });
+  fetch('/admin/adminAjax/media/list', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+    var grid = ov.querySelector('.adm-picker-grid'), q = ov.querySelector('input');
+    var draw = function () { var f = q.value.trim().toLowerCase(); var list = (j.items || []).filter(function (u) { return !f || u.toLowerCase().indexOf(f) > -1; }); grid.innerHTML = list.length ? list.map(function (u) { return '<button type="button" class="adm-picker-item" data-url="' + u.replace(/"/g, '&quot;') + '"><img src="' + u.replace(/"/g, '&quot;') + '" loading="lazy" alt=""><span dir="ltr">' + u.split('/').pop() + '</span></button>'; }).join('') : '<p class="text-muted">אין תמונות שהועלו עדיין. העלו בכפתור "בחירת תמונה".</p>'; };
+    q.addEventListener('input', draw); draw();
+  }).catch(function () { ov.querySelector('.adm-picker-grid').innerHTML = '<p class="text-danger">לא ניתן לטעון את רשימת התמונות</p>'; });
+}

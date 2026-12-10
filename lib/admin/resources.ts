@@ -68,7 +68,7 @@ const tierRow = (t: { upTo?: any; price?: any }) => `<div class="d-flex gap-2 al
 export function renderField(f: Field, v: any, folder: string, ctx: { countries?: { code: string; name: string }[] } = {}) {
   const help = f.help ? `<div class="form-text mt-n2 mb-3">${f.help}</div>` : '';
   switch (f.type) {
-    case 'tiers': { let a: any[] = []; try { a = JSON.parse(v || '[]'); } catch {} return `<input type="hidden" name="${f.name}" value="__tiers"><label class="form-label">${f.label}</label>${help}<div data-rows="tiers">${(Array.isArray(a) ? a : []).map(tierRow).join('')}</div><template data-tpl="tiers">${tierRow({})}</template><button type="button" class="btn btn-sm btn-light mb-3" data-add-row="tiers">+ שורה</button>`; }
+    case 'tiers': { let a: any[] = []; try { a = JSON.parse(v || '[]'); } catch {} return `<input type="hidden" name="${f.name}" value="__tiers"><label class="form-label">${f.label}</label>${help}<div data-rows="tiers">${(Array.isArray(a) ? a : []).map(tierRow).join('')}</div><template data-tpl="tiers">${tierRow({})}</template><button type="button" class="btn btn-sm btn-light mb-3" data-add-row="tiers">הוספה</button>`; }
     case 'countries': { const sel = new Set(String(v || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean)); const list = ctx.countries || []; return `<input type="hidden" name="${f.name}" value="__countries"><label class="form-label">${f.label}</label>${help}<label class="form-check mb-2"><input type="checkbox" class="form-check-input" data-check-all="${f.name}_c"> <b>בחר הכל</b></label><div class="adm-checklist adm-checklist-wide">${list.map((c) => { const code = (c.code || c.name).toUpperCase(); return `<label class="form-check"><input class="form-check-input" type="checkbox" name="${f.name}_c" value="${esc(c.code || c.name)}"${sel.has(code) || (code === 'IL' && sel.has('ישראל')) ? ' checked' : ''}> ${esc(c.name)}</label>`; }).join('')}</div>`; }
     case 'textarea': return fArea(f.name, f.label, v, 4) + help;
     case 'json': return fArea(f.name, f.label, v, 4) + help;
@@ -110,7 +110,7 @@ export async function listScreen(r: Resource, sp: Record<string, string>) {
     `<div class="d-flex gap-1 flex-wrap">${btn(A(r.am, r.editAc, { id: row.id }), 'עריכה', 'btn-light-primary')}${r.viewUrl && r.viewUrl(row) ? btn(r.viewUrl(row), 'צפייה', 'btn-light') : ''}${r.model === 'campaign' ? btn(A('campaigns', 'statistics', { id: row.id }), 'דו"חות', 'btn-light') : ''}${r.deletable ? actBtn(AJ(r.am, 'delete_' + r.model, row.id), 'הסרה', 'להסיר את הרשומה?') : ''}</div>`,
   ])) + pager(A(r.am, r.ac, { q: sp.q }), page, Math.ceil(total / per), total);
   const reorder = r.model === 'orderStatus' ? btn(A('orders', 'reorder_status'), 'סידור מחדש', 'btn-light') : '';
-  return card(r.title, body, reorder + (r.creatable ? btn(A(r.am, r.editAc, { id: 0 }), 'הוספת ' + r.singular, 'btn-success') : ''));
+  return card(r.title, body, reorder + (r.creatable ? btn(A(r.am, r.editAc, { id: 0 }), r.model === 'redirect' ? 'הוספת פריט' : r.model === 'discount' ? 'יצירה' : 'הוספה', 'btn-success') : ''));
 }
 
 export async function editScreen(r: Resource, id: number) {

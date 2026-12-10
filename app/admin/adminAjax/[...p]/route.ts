@@ -199,6 +199,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ p: strin
   const user = await requireAdmin();
   if (!user) return NextResponse.json(err('נדרשת התחברות'), { status: 401 });
   if (k(mod, action) === 'products/lookup') return NextResponse.json(await handle(mod, action, id, new FormData(), url, user));
+  if (k(mod, action) === 'media/list') { // "בחירה": images already in the bucket
+    if (!storageReady()) return NextResponse.json({ items: [] });
+    const { listImages } = await import('@/lib/storage'); return NextResponse.json({ items: await listImages().catch(() => []) });
+  }
   if (k(mod, action) === 'products/file') {
     const p = await db.product.findUnique({ where: { id } }); const field = url.searchParams.get('f') === 'sampleFile' ? 'sampleFile' : 'digitalFile';
     const key = p?.[field] || ''; if (!key || key.startsWith('http')) return new NextResponse('אין קובץ', { status: 404 });

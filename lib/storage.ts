@@ -1,6 +1,6 @@
 // Digital files live in a Railway Storage Bucket (S3-compatible). Downloads go directly from the
 // bucket to the customer through short-lived signed links – never through the web server.
-import { S3Client, GetObjectCommand, PutObjectCommand, HeadObjectCommand, DeleteObjectCommand, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand, PutBucketCorsCommand } from '@aws-sdk/client-s3';
+import { S3Client, GetObjectCommand, PutObjectCommand, HeadObjectCommand, DeleteObjectCommand, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand, PutBucketCorsCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const env = (...k: string[]) => k.map((x) => process.env[x]).find(Boolean) || '';
@@ -47,3 +47,14 @@ export async function setBucketCors(origins: string[]) {
   await s3().send(new PutBucketCorsCommand({ Bucket: BUCKET, CORSConfiguration: { CORSRules: [{ AllowedOrigins: origins, AllowedMethods: ['PUT', 'GET', 'HEAD'], AllowedHeaders: ['*'], ExposeHeaders: ['ETag'], MaxAgeSeconds: 3600 }] } }));
 }
 export const safeKeyPart = (name: string) => name.normalize('NFC').replace(/[\\/:*?"<>|#%]+/g, '_').replace(/\s+/g, '_').slice(-120);
+
+/** Images already uploaded from the admin (newest first) – for the "בחירה" picker next to image fields. */
+export async function listImages(prefix = 'media/', max = 300) {
+  const out: { key: string; at: number }[] = []; let token: string | undefined;
+  for (let page = 0; page < 6; page++) {
+    const r = await s3().send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: prefix, ContinuationToken: token, MaxKeys: 1000 }));
+    for (const o of r.Contents || []) if (o.Key && !o.Key.startsWith('media/legacy/') && /\.(jpe?g|png|gif|webp|svg)$/i.test(o.Key)) out.push({ key: o.Key, at: o.LastModified?.getTime() || 0 });
+    if (!r.IsTruncated) break; token = r.NextContinuationToken;
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, max).map((o) => '/' + o.key);
+}

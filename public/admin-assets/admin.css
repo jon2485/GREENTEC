@@ -335,3 +335,12 @@ tr.dragging { opacity: .4; }
 @media print { .adm-side, .adm-top, .adm-bottom, .adm-pagehead, .adm-filters, .btn { display: none !important; } .adm-main { margin: 0 !important; } }
 .adm-nf-act { min-width: 260px; }
 @media (max-width: 991px) { .adm-nf-act { min-width: 0; flex: 1 1 auto; max-width: none !important; } .adm-nf-act input { min-width: 0; } }
+
+/* "בחירה" image picker */
+.adm-picker-ov { position: fixed; inset: 0; background: rgba(28,36,50,.55); z-index: 2100; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.adm-picker-box { background: #fff; width: min(900px, 100%); max-height: 85vh; display: flex; flex-direction: column; padding: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.adm-picker-grid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.adm-picker-item { border: 1px solid var(--line); background: #fff; padding: 6px; display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: center; }
+.adm-picker-item:hover { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(34,186,160,.25); }
+.adm-picker-item img { width: 100%; height: 90px; object-fit: contain; background: var(--soft); }
+.adm-picker-item span { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
