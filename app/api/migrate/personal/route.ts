@@ -136,6 +136,15 @@ export async function GET(req: Request) {
     const st: any = u.searchParams.get('start') ? await startImageMigration() : await imageStatus();
     return json(req, { ...st, errors: (st.errors || []).slice(0, 20) });
   }
+  if (what === 'productCats') { // public catalog: product id → category ids + names (to compare with the legacy admin product list)
+    const [cats, links, prods] = await Promise.all([
+      db.category.findMany({ select: { id: true, name: true, parentId: true } }),
+      db.productCategory.findMany({ select: { productId: true, categoryId: true } }),
+      db.product.findMany({ select: { id: true, status: true } }),
+    ]);
+    const by: Record<number, number[]> = {}; for (const l of links) (by[l.productId] = by[l.productId] || []).push(l.categoryId);
+    return json(req, { cats: cats.map((c) => [c.id, c.name, c.parentId]), rows: prods.map((p) => [p.id, p.status, by[p.id] || []]) });
+  }
   if (what === 'readiness') { // go-live checklist: flags only, never a secret value
     const has = (...k: string[]) => k.every((x) => !!process.env[x]);
     const { imageStatus } = await import('@/lib/imageMigration');
