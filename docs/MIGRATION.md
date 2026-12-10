@@ -65,7 +65,7 @@ The files can only be fetched from the legacy site through the owner's logged-in
 4. CORS on these routes **and on the bucket** for origin `https://www.greentec.co.il` (PUT, ETag exposed).
 5. Delete these routes after the migration (keep a TODO in CLAUDE.md).
 
-## E. Admin redesign on the "Modern" template (admin1)
+## E. Admin redesign on the "Modern" template (admin1) — DONE 2026-12-10 (see CLAUDE.md §18)
 
 Template files: `design/admin-template/` (subset of the owner's licensed ThemeForest purchase; Bootstrap 3.3.4, LTR). **The repo must be private before this folder is committed** (ThemeForest license forbids public redistribution).
 

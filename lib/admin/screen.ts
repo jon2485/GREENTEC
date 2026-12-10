@@ -21,6 +21,7 @@ export async function screen(am: string, ac: string, id: number, sp: Record<stri
   const k = `${am}/${ac}`;
   switch (k) {
     case 'seo/not_found': return notFoundScreen(sp);
+    case 'dashboard/find': return C.findAll(sp.q || '');
     case 'products/manage': return P.productsManage(sp);
     case 'products/edit': return P.productEdit(id);
     case 'products/manage_cat': return P.categoriesManage();

@@ -39,8 +39,11 @@
     var t = e.target;
     var act = t.closest('[data-act]');
     if (act) { if (act.dataset.confirm && !confirm(act.dataset.confirm)) return; admPost(act.dataset.act, new FormData()); return; }
-    if (t.closest('[data-nav-toggle]')) { t.closest('.adm-nav-group').classList.toggle('open'); return; }
-    if (t.closest('[data-side-toggle]')) { $('#admSide').classList.toggle('show'); return; }
+    if (t.closest('[data-nav-toggle]')) { var gr = t.closest('.adm-nav-group'); gr.classList.toggle('open'); t.closest('[data-nav-toggle]').setAttribute('aria-expanded', String(gr.classList.contains('open'))); return; }
+    if (t.closest('[data-side-toggle]')) { admSide(); return; }
+    if (t.closest('[data-side-close]')) { admSide(false); return; }
+    var ft = t.closest('[data-filter-toggle]'); if (ft) { var fb = ft.closest('.adm-filterbox'); fb.classList.toggle('open'); ft.setAttribute('aria-expanded', String(fb.classList.contains('open'))); return; }
+    if (t.closest('[data-search-toggle]')) { var top = t.closest('.adm-top'); top.classList.toggle('search-open'); if (top.classList.contains('search-open')) top.querySelector('.adm-search input').focus(); return; }
     var rm = t.closest('[data-remove-row]'); if (rm) { rm.closest('[data-row]').remove(); return; }
     var add = t.closest('[data-add-row]');
     if (add) { var k = add.dataset.addRow, tpl = $('template[data-tpl="' + k + '"]'), box = $('[data-rows="' + k + '"]'); if (tpl && box) box.insertAdjacentHTML('beforeend', tpl.innerHTML); return; }
@@ -189,3 +192,35 @@ document.addEventListener('change', function (e) {
     .then(function (r) { return r.json(); }).then(function (d) { if (d.status === 'success') cb.disabled = true; else { cb.checked = false; alert(d.message || 'שגיאה'); } })
     .catch(function () { cb.checked = false; alert('שגיאה בשמירה'); });
 });
+
+// ---- shell: desktop = compact sidebar (remembered), phone/tablet = off-canvas drawer with backdrop, Esc and swipe to close ----
+function admSide(open) {
+  var sh = document.getElementById('admShell'); if (!sh) return;
+  if (window.matchMedia('(min-width: 992px)').matches) {
+    var small = !sh.classList.contains('small'); sh.classList.toggle('small', small);
+    try { localStorage.setItem('admSmall', small ? '1' : ''); } catch (e) {}
+    return;
+  }
+  var on = open === undefined ? !sh.classList.contains('side-open') : open;
+  sh.classList.toggle('side-open', on); document.body.style.overflow = on ? 'hidden' : '';
+  if (on) { var cur = sh.querySelector('.adm-nav-group.current'); if (cur) cur.scrollIntoView({ block: 'center' }); }
+}
+(function () {
+  var sh = document.getElementById('admShell'); if (!sh) return;
+  try { if (localStorage.getItem('admSmall')) sh.classList.add('small'); } catch (e) {}
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sh.classList.contains('side-open')) admSide(false); });
+  window.addEventListener('resize', function () { if (window.innerWidth >= 992 && sh.classList.contains('side-open')) admSide(false); });
+  var side = document.getElementById('admSide'), x0 = null, y0 = 0;
+  side.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  side.addEventListener('touchend', function (e) {
+    if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0, dy = Math.abs(e.changedTouches[0].clientY - y0); x0 = null;
+    if (dx > 70 && dx > dy * 1.5) admSide(false); // drawer opens from the right – swipe right to close
+  }, { passive: true });
+  // filters in use → show "פעיל" on the folded filter button
+  document.querySelectorAll('.adm-filterbox').forEach(function (b) {
+    var on = [].some.call(b.querySelectorAll('.adm-filters input:not([type=hidden]), .adm-filters select'), function (i) { return i.value !== ''; });
+    if (on) { b.querySelector('.adm-filter-on').hidden = false; }
+  });
+  // bottom bar "הוספת מוצר" → the quick-add form on the products list
+  if (location.hash === '#add') { var q = document.querySelector('form[action*="create_quickly"] input[name="name"]'); if (q) { q.scrollIntoView({ block: 'center' }); setTimeout(function () { q.focus(); }, 150); } }
+})();

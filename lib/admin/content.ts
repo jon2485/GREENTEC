@@ -155,7 +155,8 @@ export async function dashboard(user?: { id: number }, sp: Record<string, string
     db.order.findMany({ where: { deleted: false, paymentStatus: 'completed', paidAt: { gte: since } }, select: { paidAt: true, total: true } }),
     user ? jget<Recent[]>(`admin_recent_${user.id}`, []) : Promise.resolve([] as Recent[]), jget<CalEvent[]>('admin_calendar', []),
   ]);
-  const tile = (n: string, l: string, href: string) => `<div class="col-6 col-lg-3"><a class="adm-tile" href="${href}"><div class="adm-tile-n">${n}</div><div class="adm-tile-l">${l}</div></a></div>`;
+  // template-style stat tiles: big number, label, line icon and a thin coloured bar (today against the 30-day daily average)
+  const tile = (n: string, l: string, href: string, icon = 'chart', pct = 0, color = 'lime') => `<div class="col-6 col-xl-3"><a class="adm-tile" href="${href}"><i class="adm-tile-i icon-${icon}" aria-hidden="true"></i><div class="adm-tile-n">${n}</div><div class="adm-tile-l">${l}</div><div class="adm-tile-bar ${color}"><span style="width:${Math.max(3, Math.min(100, Math.round(pct)))}%"></span></div></a></div>`;
   // revenue per day, last 30 days (Israel time)
   const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
   const days: { k: string; sum: number; n: number }[] = [];
@@ -182,7 +183,21 @@ export async function dashboard(user?: { id: number }, sp: Record<string, string
   const calendar = `<div class="d-flex align-items-center gap-2 mb-2"><a class="btn btn-sm btn-light" href="/admin?cal=${prev}" aria-label="החודש הקודם">›</a><b>${monthName}</b><a class="btn btn-sm btn-light" href="/admin?cal=${next}" aria-label="החודש הבא">‹</a></div>
 <div class="adm-cal">${['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'].map((x) => `<div class="adm-cal-h">${x}</div>`).join('')}${cells.join('')}</div>
 <form data-ajax action="${AJ('dashboard', 'event_add')}" class="row g-2 align-items-end mt-3"><div class="col-12 col-md-6">${fText('title', 'כותרת:', '')}</div><div class="col-8 col-md-4">${fText('start', 'תאריך:', '', 'datetime-local')}</div><div class="col-4 col-md-2 mb-3"><button class="btn btn-primary w-100">הוספת אירוע</button></div></form>`;
-  return `<h1 class="h4 mb-3">מערכת ניהול</h1><div class="row g-3 mb-4">${tile(products.toLocaleString('he-IL'), 'מוצרים מפורסמים', A('products', 'manage'))}${tile(orders30.toLocaleString('he-IL'), 'הזמנות ב־30 יום', A('orders', 'manage'))}${tile(shekel(paid30._sum.total || 0), 'מחזור ששולם ב־30 יום', A('orders', 'statistics'))}${tile(users.toLocaleString('he-IL'), 'משתמשים', A('user', 'manage'))}</div>` +
+  // today (Israel time)
+  const tz = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' })); const off = tz.getTime() - Date.now();
+  const dayStart = new Date(new Date(tz.getFullYear(), tz.getMonth(), tz.getDate()).getTime() - off);
+  const [ordToday, paidToday, pending, pending30, outStock, tracked, dlToday, dl30] = await Promise.all([
+    db.order.count({ where: { createdAt: { gte: dayStart }, deleted: false } }),
+    db.order.aggregate({ where: { paidAt: { gte: dayStart }, paymentStatus: 'completed', deleted: false }, _sum: { total: true }, _count: true }),
+    db.order.count({ where: { paymentStatus: 'pending', deleted: false, createdAt: { gte: since } } }),
+    db.order.count({ where: { deleted: false, createdAt: { gte: since } } }),
+    db.product.count({ where: { status: 1, quantity: { lte: 0 } } }), db.product.count({ where: { status: 1, quantity: { not: null } } }),
+    db.downloadLog.count({ where: { createdAt: { gte: dayStart } } }), db.downloadLog.count({ where: { createdAt: { gte: since } } }),
+  ]);
+  const avgOrders = orders30 / 30, avgRev = tot / 30, avgDl = dl30 / 30;
+  const todayRev = Number(paidToday._sum.total || 0);
+  return `<div class="row g-3 mb-4">${tile(ordToday.toLocaleString('he-IL'), 'הזמנות היום', A('orders', 'manage', { from: dayKey(new Date()) }), 'basket-loaded', avgOrders ? (ordToday / avgOrders) * 50 : 0, 'lime')}${tile(shekel(todayRev) || '₪0', `הכנסות היום · ${paidToday._count} שולמו`, A('orders', 'manage', { ps: 'completed', from: dayKey(new Date()) }), 'wallet', avgRev ? (todayRev / avgRev) * 50 : 0, 'blue')}${tile(pending.toLocaleString('he-IL'), 'ממתינות לתשלום (30 יום)', A('orders', 'manage', { ps: 'pending' }), 'clock', pending30 ? (pending / pending30) * 100 : 0, 'yellow')}${tile(dlToday.toLocaleString('he-IL'), 'הורדות היום', A('ProductsDigitalDownloads', 'pdd_statistics'), 'cloud-download', avgDl ? (dlToday / avgDl) * 50 : 0, 'purple')}</div>
+<div class="row g-3 mb-4">${tile(shekel(paid30._sum.total || 0), 'מחזור ששולם ב־30 יום', A('orders', 'statistics'), 'graph', 100, 'lime')}${tile(orders30.toLocaleString('he-IL'), 'הזמנות ב־30 יום', A('orders', 'manage'), 'list', 100, 'blue')}${tile(outStock.toLocaleString('he-IL'), 'אזלו מהמלאי', A('products', 'inventory'), 'exclamation', tracked ? (outStock / tracked) * 100 : 0, 'red')}${tile(products.toLocaleString('he-IL'), `מוצרים מפורסמים · ${users.toLocaleString('he-IL')} משתמשים`, A('products', 'manage'), 'bag', 100, 'teal')}</div>` +
     card('', tabsHtml('dash', [['revenue', 'הכנסות בחודש האחרון', chart], ['finished', 'הזמנות אחרונות שהסתיימו', finishedT], ['recent', 'נצפו לאחרונה', recentT]])) +
     card('לוח שנה', calendar) +
     card('קבצים דיגיטליים', `<p class="mb-1">מוצרים עם קובץ דיגיטלי: <b>${digital.toLocaleString('he-IL')}</b></p><p class="mb-0">מוצרים עם מחיר הורדה בלי קובץ: <b>${missing.toLocaleString('he-IL')}</b> ${btn(A('products', 'manage', { digital: '0' }), 'הצגה', 'btn-light')}</p>`);
@@ -217,4 +232,20 @@ export async function gaEventDelete(i: number) {
   const value = serializeGaEvents(list);
   await db.setting.upsert({ where: { key: 'ga_events' }, update: { value }, create: { key: 'ga_events', value } });
   return { status: 'success' as const, message: 'הוסר', reload: true };
+}
+
+// top-bar search: orders (number / name / e-mail / phone), products (id / name / מק"ט), users
+export async function findAll(q: string) {
+  q = q.trim();
+  if (!q) return card('חיפוש', '<p class="text-muted m-0">הקלידו מספר הזמנה, שם מוצר, מייל או טלפון בתיבת החיפוש למעלה.</p>');
+  const n = /^\d+$/.test(q) ? Number(q) : 0;
+  const ci = { contains: q, mode: 'insensitive' as const };
+  const [orders, products, users] = await Promise.all([
+    db.order.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { orderNumber: { contains: q } }, { firstName: ci }, { lastName: ci }, { email: ci }, { phone: { contains: q } }] }, orderBy: { id: 'desc' }, take: 20 }),
+    db.product.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { name: ci }, { sku: ci }] }, orderBy: { id: 'desc' }, take: 20, select: { id: true, name: true, sku: true, status: true } }),
+    db.user.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { name: ci }, { email: ci }, { phone: { contains: q } }] }, orderBy: { id: 'desc' }, take: 20, select: { id: true, name: true, email: true, phone: true } }),
+  ]);
+  return card(`הזמנות (${orders.length})`, table(['מספר הזמנה', 'שם מלא', 'תאריך', 'סה"כ', 'תשלום'], orders.map((o) => [`<a href="${A('orders', 'view', { id: o.id })}">${esc(o.orderNumber || String(o.id))}</a>`, esc(`${o.firstName} ${o.lastName}`), dt(o.createdAt), shekel(o.total), esc(o.paymentStatus)])), btn(A('orders', 'manage', { name: q }), 'בניהול הזמנות', 'btn-light')) +
+    card(`מוצרים (${products.length})`, table(['ID', 'שם המוצר', 'מק"ט', 'מצב'], products.map((p) => [String(p.id), `<a href="${A('products', 'edit', { id: p.id })}">${esc(p.name)}</a>`, esc(p.sku), p.status === 1 ? 'פעיל' : 'לא פעיל'])), btn(A('products', 'manage', { name: q }), 'בניהול מוצרים', 'btn-light')) +
+    card(`משתמשים (${users.length})`, table(['ID', 'שם', 'מייל', 'טלפון'], users.map((u) => [String(u.id), `<a href="${A('user', 'edit_user', { id: u.id })}">${esc(u.name || '—')}</a>`, `<span dir="ltr">${esc(u.email)}</span>`, `<span dir="ltr">${esc(u.phone)}</span>`])));
 }

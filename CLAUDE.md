@@ -230,6 +230,19 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - `lib/notFoundLog.ts` counts in memory and writes every ~20 s (one upsert per address); attack probes (.php/.env/wp-…) and
   /api, /_next, /admin are not logged; one-off addresses unseen for 90 days are pruned daily.
 - After the DNS switch, check this screen daily for the first two weeks (cutover checklist §12 step 6).
-- Admin on a phone (2026-12-10): below 768px every `table()` row is a card (`data-label` per cell, `admin.css`), tabs wrap
-  (all 14 product tabs visible), checklists are one column. `tests/e2e/admin-mobile.spec.ts` checks every menu screen +
-  product/order/user card at phone width: nothing wider than the screen.
+
+## 18. Admin look = the owner's "Modern" template (admin1), 2026-12-10
+
+- Only the look changed (same screens, am/ac URLs, adminAjax saves). The template files are NOT in the repo (ThemeForest
+  licence, repo is public): `public/admin-assets/admin.css` is our own CSS in its visual language – navy sidebar #34425a with
+  line icons, white top bar, grey page header + breadcrumb, flat white panels, stat tiles with a thin coloured bar, Open Sans.
+  Brand: dark #2a2b2c block with the storefront SVG logo (`components/logo-h.svg`) + lime #cadb2d (primary buttons, accents).
+- Icons: Simple Line Icons 2.5.5 (MIT, `public/admin-assets/sli/`); `MENU[].icon` = icon name.
+- Shell (`app/admin/page.tsx`): desktop ≥992px fixed sidebar, ☰ = compact icon sidebar with fly-out submenus (localStorage
+  `admSmall`); <992px dark top bar, off-canvas drawer (backdrop / Esc / swipe right to close) and a bottom bar
+  הזמנות · מוצרים · לקוחות · הוספת מוצר (`products manage#add` focuses quick-add) · עוד. Top-bar search → `am=dashboard&ac=find`.
+- <992px: every `table()` row is a card (`data-label` per cell; two per row on tablets), list filters fold behind
+  "סינון וחיפוש" (`filterBar`), 44px touch targets, 16px inputs (no iOS zoom), sticky save bar above the bottom bar,
+  tabs wrap. Order view: חיוג / וואטסאפ / מייל buttons. Dashboard: today's orders, revenue, pending, downloads, stock tiles.
+- `tests/e2e/admin-mobile.spec.ts`: every menu screen + product/order/user card at 390 / 820 / 1440 – nothing wider than the
+  window, no sideways tables below 992px; drawer, bottom bar, filter fold and compact sidebar work.
