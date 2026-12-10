@@ -121,6 +121,33 @@ export async function GET(req: Request) {
     try { return cors(req, new NextResponse(await screen(sp.am || '', sp.ac || '', id, sp, admin), { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }
     catch (e) { return cors(req, new NextResponse('ERR ' + String((e as Error).message || e).slice(0, 200), { status: 500 })); }
   }
+  if (what === 'readiness') { // go-live checklist: flags only, never a secret value
+    const has = (...k: string[]) => k.every((x) => !!process.env[x]);
+    const { imageStatus } = await import('@/lib/imageMigration');
+    const [img, nf, hot] = await Promise.all([
+      imageStatus().catch((e) => ({ error: String(e) })),
+      db.notFoundLog.groupBy({ by: ['kind'], _count: { _all: true }, _sum: { hits: true } }).catch(() => []),
+      db.$queryRawUnsafe<{ n: bigint }[]>(`select count(*)::bigint n from "Product" where "mainImage" ~* '^https?://(www\\.)?greentec\\.co\\.il'`).catch(() => [{ n: -1n }]),
+    ]);
+    return json(req, {
+      staging: process.env.STAGING === '1', siteUrl: process.env.SITE_URL || '', payplusEnv: process.env.PAYPLUS_ENV || '', payplusKeys: has('PAYPLUS_API_KEY', 'PAYPLUS_SECRET_KEY', 'PAYPLUS_PAGE_UID'),
+      paypalEnv: process.env.PAYPAL_ENV || '', paypalKeys: has('PAYPAL_CLIENT_ID', 'PAYPAL_SECRET'), google: has('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'),
+      greenInvoiceMode: process.env.GREENINVOICE_MODE || 'off', greenInvoiceKeys: has('GREENINVOICE_API_ID', 'GREENINVOICE_API_SECRET'),
+      mail: process.env.MAIL_PROVIDER || '', mailKey: has('MAIL_API_KEY'), legacyImageOrigin: process.env.LEGACY_IMAGE_ORIGIN || '',
+      images: img, notFound: nf, productsHotlinked: Number((hot as any)[0]?.n ?? -1),
+    });
+  }
+  if (what === 'filegaps') { // products that had a digital file on the legacy site but none here: catalog facts + legacy order ids holding them (no personal data)
+    const ids = String(u.searchParams.get('ids') || '').split(',').map(Number).filter(Boolean).slice(0, 400);
+    const ps = await db.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, status: true, isSet: true, urlPath: true, onlyDigital: true, digitalPrice: true } });
+    const grants = await db.downloadGrant.groupBy({ by: ['productId'], where: { productId: { in: ids } }, _count: { _all: true } });
+    const items = await db.orderItem.findMany({ where: { productId: { in: ids }, order: { legacy: true } }, select: { productId: true, orderId: true, order: { select: { paymentStatus: true } } }, orderBy: { orderId: 'desc' }, take: 20000 });
+    const comps = await db.bundleItem.groupBy({ by: ['productId'], where: { productId: { in: ids } }, _count: { _all: true } }).catch(() => [] as any[]);
+    const G = new Map(grants.map((g) => [g.productId, g._count._all])); const C = new Map((comps as any[]).map((g) => [g.productId, g._count._all]));
+    const O: Record<number, number[]> = {};
+    for (const it of items) { const a = (O[it.productId!] = O[it.productId!] || []); if (a.length < 8 && !a.includes(it.orderId)) it.order.paymentStatus === 'completed' ? a.unshift(it.orderId) : a.push(it.orderId); }
+    return json(req, { rows: ps.map((p) => ({ ...p, digitalPrice: Number(p.digitalPrice || 0), grants: G.get(p.id) || 0, inBundles: C.get(p.id) || 0, orders: O[p.id] || [] })) });
+  }
   if (what === 'vendorcheck') { // new-site orders of the last days: why a sale does / does not reach the supplier (no personal data)
     const days = Math.min(30, Math.max(1, Number(u.searchParams.get('days') || 3)));
     const orders = await db.order.findMany({ where: { legacy: false, createdAt: { gte: new Date(Date.now() - days * 864e5) } }, orderBy: { id: 'desc' }, take: 40,
