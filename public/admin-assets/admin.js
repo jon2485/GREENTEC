@@ -42,6 +42,7 @@
     if (t.closest('[data-nav-toggle]')) { var gr = t.closest('.adm-nav-group'); gr.classList.toggle('open'); t.closest('[data-nav-toggle]').setAttribute('aria-expanded', String(gr.classList.contains('open'))); return; }
     if (t.closest('[data-side-toggle]')) { admSide(); return; }
     if (t.closest('[data-side-close]')) { admSide(false); return; }
+    var cf = t.closest('[data-clear-field]'); if (cf) { var box = cf.closest('.mb-3'); var inp = box.querySelector('input[name="' + cf.dataset.clearField + '"]'); if (inp) inp.value = ''; var im = box.querySelector('img'); if (im) im.remove(); cf.remove(); return; }
     var sv = t.closest('[data-set-vendor]'); if (sv) { var sel = sv.closest('form').querySelector('select[name="vendor"]'); if (sel) { sel.value = sv.dataset.setVendor; sel.dispatchEvent(new Event('change', { bubbles: true })); } sv.closest('[data-vendor-hint]').innerHTML = 'משתמש הספק נבחר – לוחצים "שמירה".'; return; }
     var ft = t.closest('[data-filter-toggle]'); if (ft) { var fb = ft.closest('.adm-filterbox'); fb.classList.toggle('open'); ft.setAttribute('aria-expanded', String(fb.classList.contains('open'))); return; }
     if (t.closest('[data-search-toggle]')) { var top = t.closest('.adm-top'); top.classList.toggle('search-open'); if (top.classList.contains('search-open')) top.querySelector('.adm-search input').focus(); return; }
@@ -289,4 +290,14 @@ function admSide(open) {
     if (none) none.hidden = any || !v;
   });
   q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var a = document.querySelector('.adm-nav-group:not([hidden]) li:not([hidden]) a, .adm-nav-group:not([hidden]) > a.adm-nav-head'); if (a) { e.preventDefault(); location.href = a.href; } } });
+})();
+
+// a link ending in #<tab key> (for example #supplier in a user card) opens that tab
+(function () {
+  function open() {
+    var h = (location.hash || '').slice(1); if (!h) return;
+    var t = document.querySelector('.adm-tabs [data-tab-key="' + h.replace(/[^a-z0-9_-]/gi, '') + '"]');
+    if (t) { t.click(); setTimeout(function () { t.scrollIntoView({ block: 'start' }); }, 50); }
+  }
+  open(); window.addEventListener('hashchange', open);
 })();

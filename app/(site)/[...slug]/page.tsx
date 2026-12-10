@@ -1,3 +1,4 @@
+import { bumpStat } from '@/lib/productStats';
 import { headers } from 'next/headers';
 import { logNotFound } from '@/lib/notFoundLog';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -129,7 +130,7 @@ export default async function Page({ params, searchParams }: P) {
       suppliers: p.suppliers.map((s) => ({ name: s.supplier.name, url: `/ProductSuppliers/id/${s.supplierId}`, count: counts.find((c) => c.supplierId === s.supplierId)?._count || 0 })),
       delivery: blocks.find((b) => b.id === 5)?.content || '', returns: blocks.find((b) => b.id === 6)?.content || '',
     });
-    await db.productStat.upsert({ where: { productId: p.id }, create: { productId: p.id, views: 1 }, update: { views: { increment: 1 } } }).catch(() => {});
+    await bumpStat(p.id, 'views');
     const url = absPath(p.urlPath);
     const isAttr = /shop_attributes/.test(p.content || '');
     const sup = p.suppliers[0];

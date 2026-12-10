@@ -650,3 +650,14 @@ model NotFoundLog {
   lastAt   DateTime @default(now())
   @@index([lastAt])
 }
+
+// "סטטיסטיקת מוצרים" per day, so the report can show the last 90 days like the legacy one (views / added to cart / wishlist)
+model ProductStatDay {
+  productId Int
+  day       String // YYYY-MM-DD, Israel time
+  views     Int    @default(0)
+  carts     Int    @default(0)
+  wishes    Int    @default(0)
+  @@id([productId, day])
+  @@index([day])
+}

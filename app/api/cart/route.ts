@@ -1,3 +1,4 @@
+import { bumpStat } from '@/lib/productStats';
 import { NextResponse } from 'next/server';
 import { getCart, saveCart, sameLine } from '@/lib/cart';
 import { db } from '@/lib/db';
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
     const avail = availFor(p, m, ch?.stock ?? null, hasG);
     if (avail === 0 && q > 0) return NextResponse.json({ error: 'stock', message: stockMsg(0) }, { status: 409 });
   }
+  if (!set && q > 0) void bumpStat(p.id, 'carts'); // "סל קניות" in סטטיסטיקת מוצרים
   if (ex) ex.qty = set ? q : Math.min(99, ex.qty + q); else if (q) lines.push({ id: p.id, mode: m as any, qty: m === 'checkout' ? 1 : q, ...(vk ? { v: vk } : {}), ...(prs ? { pr: prs } : {}) });
   const next = m === 'digital' || m === 'checkout' ? lines.map((l) => (l.id === p.id && l.mode === m ? { ...l, qty: 1 } : l)) : lines;
   const clean = next.filter((l) => l.qty > 0);

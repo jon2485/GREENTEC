@@ -58,6 +58,7 @@ export async function screen(am: string, ac: string, id: number, sp: Record<stri
     case 'menus/items': return C.menuItems(id);
     case 'albums/manage': return C.albumsManage();
     case 'albums/images': return C.albumImages(id);
+    case 'albums/album_configs': return C.albumConfigs(id);
     case 'design/homepage': return C.designHome();
     case 'shipping/countries_list': return C.countries();
     case 'configs/manage_images': return C.manageImages();

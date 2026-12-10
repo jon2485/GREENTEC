@@ -97,6 +97,8 @@ async function handle(mod: string, action: string, id: number, f: FormData, url:
     case 'user/add_credit': { const amount = Number(f.get('amount')); if (!amount) return err('סכום חובה'); await db.credit.create({ data: { userId: id, amount, orderId: Number(f.get('orderId')) || null, note: String(f.get('note') || '') } }); return ok('הזיכוי נוסף', { reload: true }); }
     case 'user/add_grant': { for (const pid of P.ids(f.get('products'))) await db.downloadGrant.upsert({ where: { userId_productId: { userId: id, productId: pid } }, create: { userId: id, productId: pid }, update: {} }); return ok('ההרשאה ניתנה', { reload: true }); }
     case 'user/remove_grant': await db.downloadGrant.delete({ where: { id } }); return ok('ההרשאה בוטלה', { reload: true });
+    case 'orders/send_files': { const { mailOrderConfirmation } = await import('@/lib/orderMail'); const ok = await mailOrderConfirmation(id); return (ok ? { status: 'success', message: 'נשלח ללקוח מייל עם הקישור להורדות' } : { status: 'error', message: 'המייל לא נשלח (בדקו שיש ללקוח מייל ושהדיוור מוגדר)' }) as R; }
+    case 'albums/save_configs': return (await import('@/lib/admin/content')).albumConfigsSave(id, f) as Promise<R>;
     case 'seo/nf_redirect': return (await import('@/lib/admin/notFound')).notFoundRedirect(id, f) as Promise<R>;
     case 'seo/nf_ignore': return (await import('@/lib/admin/notFound')).notFoundIgnore(id) as Promise<R>;
     case 'coupons/bulk': {

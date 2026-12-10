@@ -43,15 +43,16 @@ export const fSelect = (name: string, label: string, v: any, opts: Opt[], attrs 
 export const fChecks = (name: string, label: string, values: (string | number)[], opts: Opt[], filter = false) =>
   `<div class="mb-3"><label class="form-label">${label}</label>${filter ? `<input type="search" class="form-control form-control-sm mb-2" placeholder="סינון..." data-filter-list>` : ''}<div class="adm-checklist">${opts.map(([k, l]) => `<label class="form-check"><input class="form-check-input" type="checkbox" name="${name}" value="${esc(k)}"${values.map(String).includes(String(k)) ? ' checked' : ''}> <span class="form-check-label">${esc(l)}</span></label>`).join('')}</div></div>`;
 export const fImage = (name: string, label: string, v: any = '', folder = 'media/misc') =>
-  `<div class="mb-3"><label class="form-label">${label}</label><div class="input-group"><input type="text" class="form-control" name="${name}" value="${esc(v)}" dir="ltr"><label class="btn btn-light border mb-0">העלאה<input type="file" accept="image/*" hidden data-upload-to="${name}" data-folder="${esc(folder)}"></label></div>${v ? `<img src="${esc(v)}" class="adm-thumb mt-2" alt="">` : ''}</div>`;
+    // the legacy image widget: "בחירת תמונה" (or "שינוי" when there is one) and "הסרה"
+  `<div class="mb-3"><label class="form-label">${label}</label><div class="input-group"><input type="text" class="form-control" name="${name}" value="${esc(v)}" dir="ltr"><label class="btn btn-light border mb-0">${v ? 'שינוי' : 'בחירת תמונה'}<input type="file" accept="image/*" hidden data-upload-to="${name}" data-folder="${esc(folder)}"></label>${v ? `<button type="button" class="btn btn-light-danger" data-clear-field="${name}">הסרה</button>` : ''}</div>${v ? `<img src="${esc(v)}" class="adm-thumb mt-2" alt="">` : ''}</div>`;
 // product picker: hidden comma list + chips + live search (admin.js)
 export const fPicker = (name: string, label: string, items: { id: number; name: string }[], help = '') =>
   `<div class="mb-3" data-picker><label class="form-label">${label}</label><input type="hidden" name="${name}" value="${items.map((i) => i.id).join(',')}"><div class="adm-chips">${items.map((i) => `<span class="adm-chip" data-id="${i.id}">${esc(i.name)} <small>#${i.id}</small> <b data-rm>×</b></span>`).join('')}</div><input type="search" class="form-control form-control-sm mt-2" placeholder="חיפוש מוצר לפי שם או מזהה..." data-picker-q><div class="adm-picker-res list-group"></div>${help ? `<div class="form-text">${help}</div>` : ''}</div>`;
 
 export const seoFields = (o: any) =>
   fSelect('robots', 'robots', o.robots || 'all', [['all', 'all'], ['index, follow', 'index, follow'], ['noindex, follow', 'noindex, follow'], ['noindex, nofollow', 'noindex, nofollow']]) +
-  fText('metaTitle', 'כותרת (title)', o.metaTitle) + fArea('metaKeywords', 'מילות מפתח', o.metaKeywords, 2) + fArea('metaDescription', 'תיאור (meta description)', o.metaDescription, 3) +
-  fText('ogTitle', 'og:title', o.ogTitle) + fArea('ogDescription', 'og:description', o.ogDescription, 2) + fImage('ogImage', 'og:image', o.ogImage, 'media/og');
+  fText('metaTitle', 'כותרת', o.metaTitle) + fArea('metaKeywords', 'מילות מפתח', o.metaKeywords, 2) + fArea('metaDescription', 'תיאור', o.metaDescription, 3) +
+  '<h4 class="h6 mt-4 mb-3">Facebook</h4>' + fText('ogTitle', 'og:title', o.ogTitle) + fArea('ogDescription', 'og:description', o.ogDescription, 2) + fImage('ogImage', 'og:image', o.ogImage, 'media/og');
 
 export const form = (action: string, inner: string, submit = 'שמירה', extra = '') =>
   `<form data-ajax action="${esc(action)}" method="post"${extra}>${inner}<div class="adm-savebar"><button type="submit" class="btn btn-primary px-4">${submit}</button></div></form>`;

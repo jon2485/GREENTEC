@@ -6,11 +6,11 @@ import { parseGaEvents, serializeGaEvents, GA_TYPES, type GaEvent } from '@/lib/
 import { HOME_DEFAULTS, type HomeDesign, TOPBAR_DEFAULT } from '@/lib/homeDesign';
 
 type SField = { key: string; label: string; type?: 'text' | 'textarea' | 'bool' | 'image' | 'int'; help?: string };
-export const SETTINGS: Record<string, { title: string; fields: SField[]; note?: string }> = {
-  'configs/system': { title: 'הגדרות מערכת', fields: [{ key: 'site_name', label: 'שם אתר' }, { key: 'logo', label: 'לוגו', type: 'image' }, { key: 'phone1', label: 'טלפון 1' }, { key: 'phone2', label: 'טלפון 2' }, { key: 'whatsapp', label: 'וואטסאפ (מספר בינלאומי, לדוגמה 9725...)' }, { key: 'email', label: 'מייל שירות' }, { key: 'hours', label: 'שעות פעילות' }, { key: 'free_shipping_from', label: 'משלוח חינם מעל (₪)', type: 'int' }] },
-  'configs/headers': { title: 'headers', note: 'קודי מעקב (למשל GTM). landing נטען בכל הדפים, order_success בדף התודה אחרי תשלום.', fields: [{ key: 'header_landing', label: 'landing (כל הדפים)', type: 'textarea' }, { key: 'header_order_success', label: 'order_success (דף תודה)', type: 'textarea' }] },
-  'seo/configs': { title: 'הגדרות', fields: [{ key: 'google_site_verification', label: 'google-site-verification' }] },
-  'pages/homepage': { title: 'ניהול עמוד הבית', fields: [{ key: 'home_title', label: 'כותרת' }, { key: 'home_keywords', label: 'מילות מפתח' }, { key: 'home_description', label: 'תיאור', type: 'textarea' }, { key: 'home_fb_icon', label: 'אייקון FB', type: 'image' }, { key: 'home_articles_count', label: 'מספר מאמרים מוצגים', type: 'int' }] },
+export const SETTINGS: Record<string, { title: string; fields: SField[]; note?: string; tab?: string }> = {
+  'configs/system': { title: 'הגדרות מערכת', fields: [{ key: 'site_name', label: 'שם האתר' }, { key: 'logo', label: 'לוגו', type: 'image' }, { key: 'phone1', label: 'טלפון' }, { key: 'phone2', label: 'phone_2' }, { key: 'whatsapp', label: 'whatsapp', help: 'מספר בינלאומי, לדוגמה 9725...' }, { key: 'email', label: 'מייל שירות' }, { key: 'hours', label: 'שעות פעילות' }, { key: 'free_shipping_from', label: 'משלוח חינם מעל (₪)', type: 'int' }] },
+  'configs/headers': { title: 'headers', note: 'קודי מעקב (למשל GTM). landing נטען בכל הדפים, order_success בדף התודה אחרי תשלום.', fields: [{ key: 'header_landing', label: 'landing', type: 'textarea', help: 'נטען בכל הדפים' }, { key: 'header_order_success', label: 'order_success', type: 'textarea', help: 'נטען בדף התודה אחרי תשלום' }] },
+  'seo/configs': { title: 'הגדרות', tab: 'כללי', fields: [{ key: 'google_site_verification', label: 'Google Site Verification' }] },
+  'pages/homepage': { title: 'ניהול עמוד הבית', tab: 'כללי', fields: [{ key: 'home_title', label: 'כותרת עמוד הבית' }, { key: 'home_keywords', label: 'מילות מפתח' }, { key: 'home_description', label: 'תיאור', type: 'textarea' }, { key: 'home_fb_icon', label: 'hpp_homepage_fb_icon', type: 'image' }, { key: 'home_articles_count', label: 'מספר מאמרים מוצגים', type: 'int' }] },
   'GoogleShopping/manage': { title: 'google shopping', note: 'פיד המוצרים: /GoogleShopping/feed/1 (הכתובת של המערכת הישנה, כך שאין צורך לשנות דבר ב־Merchant Center) וגם /feeds/google-shopping.xml. בפיד רק מוצרים פיזיים: גוגל שופינג לא מקבל מוצרים להורדה.', fields: [{ key: 'gs_enabled', label: 'פיד פעיל', type: 'bool' }, { key: 'gs_campaign', label: 'שיוך לקמפיין' }, { key: 'gs_categories', label: 'התאמות – מזהי קטגוריות (בפסיקים, ריק = הכל)' }, { key: 'gs_exclude', label: 'להוציא מן הכלל – מזהי מוצרים (בפסיקים)', type: 'textarea' }] },
   'discounts/manage_general': { title: 'הנחות כלליות', fields: [{ key: 'general_discount_name', label: 'שם' }, { key: 'general_discount_pct', label: 'אחוז הנחה על כל האתר (ריק = ללא)', type: 'int' }] },
 };
@@ -22,9 +22,9 @@ export async function settingsScreen(key: string) {
     if (f.type === 'bool') return fBool(f.key, f.label, v === '1');
     if (f.type === 'image') return fImage(f.key, f.label, v, 'media/settings');
     if (f.type === 'int') return fText(f.key, f.label, v, 'number');
-    return fText(f.key, f.label, v);
+    return fText(f.key, f.label, v) + (f.help ? `<div class="form-text mt-n2 mb-3">${f.help}</div>` : '');
   }).join('');
-  return card(s.title, form(AJ('configs', 'save_settings') + '?screen=' + encodeURIComponent(key), inner));
+  return card(s.title, form(AJ('configs', 'save_settings') + '?screen=' + encodeURIComponent(key), s.tab ? tabsHtml('set', [['general', s.tab, inner]]) : inner));
 }
 export async function settingsSave(screen: string, f: FormData) {
   const s = SETTINGS[screen]; if (!s) return { status: 'error', message: 'מסך לא מוכר' };
@@ -36,14 +36,14 @@ export async function settingsSave(screen: string, f: FormData) {
 const ITEM_TYPES: Opt[] = [['page', 'עמוד'], ['link', 'קישור חיצוני'], ['article', 'מאמר'], ['product', 'מוצר'], ['category', 'קטגוריית מוצרים'], ['supplier', 'יצרן']];
 export async function menusManage() {
   const menus = await db.menu.findMany({ orderBy: { id: 'asc' }, include: { _count: { select: { items: true } } } });
-  return card('ניהול תפריטים', table(['ID', 'שם', 'פריטים', ''], menus.map((m) => [String(m.id), esc(m.title), String(m._count.items), `<div class="d-flex gap-1">${btn(A('menus', 'items', { id: m.id }), 'פריטים', 'btn-light-primary')}${actBtn(AJ('menus', 'delete', m.id), 'הסרה', 'להסיר את התפריט וכל הפריטים?')}</div>`])) +
+  return card('ניהול תפריטים', table(['ID', 'שם', 'פריטים', 'פעולות'], menus.map((m) => [String(m.id), esc(m.title), String(m._count.items), `<div class="d-flex gap-1">${btn(A('menus', 'items', { id: m.id }) + '#menu-name', 'עריכה', 'btn-light-primary')}${btn(A('menus', 'items', { id: m.id }), 'פריטים', 'btn-light')}${actBtn(AJ('menus', 'delete', m.id), 'הסרה', 'להסיר את התפריט וכל הפריטים?')}</div>`])) +
     `<form data-ajax action="${AJ('menus', 'create')}" class="d-flex gap-2 mt-3"><input class="form-control form-control-sm" style="max-width:260px" name="title" placeholder="שם תפריט חדש" required><button class="btn btn-sm btn-success">+ הוספה</button></form>`);
 }
 export async function menuItems(id: number) {
   const m = await db.menu.findUnique({ where: { id }, include: { items: { orderBy: [{ sort: 'asc' }, { id: 'asc' }] } } }); if (!m) return card('תפריט', 'לא נמצא');
   const parents: Opt[] = [['', '— ראשי —'], ...m.items.filter((i) => !i.parentId).map((i) => [i.id, i.title] as Opt)];
   const row = (i: any) => `<tr data-row><td class="adm-drag">☰<input type="hidden" name="i_id" value="${i.id ?? ''}"></td><td><select class="form-select form-select-sm" name="i_type">${ITEM_TYPES.map(([k, l]) => `<option value="${k}"${i.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td><input class="form-control form-control-sm" name="i_title" value="${esc(i.title)}" placeholder="שם"></td><td><input class="form-control form-control-sm" name="i_link" value="${esc(i.link)}" placeholder="/קישור"></td><td><input class="form-control form-control-sm" name="i_cid" value="${i.contentId ?? ''}" placeholder="מזהה תוכן" style="width:90px" type="number"></td><td><input class="form-control form-control-sm" name="i_image" value="${esc(i.image)}" placeholder="תמונה" dir="ltr"></td><td><select class="form-select form-select-sm" name="i_parent">${parents.filter(([k]) => String(k) !== String(i.id)).map(([k, l]) => `<option value="${k}"${String(k) === String(i.parentId ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td><td><button type="button" class="btn btn-sm btn-light" data-move="up">▲</button><button type="button" class="btn btn-sm btn-light" data-move="down">▼</button><button type="button" class="btn btn-sm btn-light-danger" data-remove-row>×</button></td></tr>`;
-  return card(`פריטי תפריט · ${esc(m.title)}`, `<form data-ajax action="${AJ('menus', 'save_items', id)}">${fText('title', 'שם התפריט', m.title)}<div class="table-responsive"><table class="table align-middle adm-table"><thead><tr><th></th><th>סוג</th><th>שם</th><th>קישור</th><th>מזהה</th><th>תמונה</th><th>הורה</th><th></th></tr></thead><tbody data-rows="mi" data-sortable>${m.items.map(row).join('')}</tbody></table></div><template data-tpl="mi">${row({ id: '', type: 'link', title: '', link: '', contentId: '', image: '', parentId: '' })}</template><button type="button" class="btn btn-sm btn-light" data-add-row="mi">+ פריט</button><div class="adm-savebar"><button class="btn btn-primary px-4">שמירה</button></div></form>`, btn(A('menus', 'manage'), 'חזרה', 'btn-light'));
+  return card(`פריטי תפריט · ${esc(m.title)}`, `<form data-ajax action="${AJ('menus', 'save_items', id)}"><div id="menu-name">${fText('title', 'שם התפריט', m.title)}</div><div class="table-responsive"><table class="table align-middle adm-table"><thead><tr><th></th><th>סוג</th><th>שם</th><th>קישור</th><th>מזהה</th><th>תמונה</th><th>הורה</th><th></th></tr></thead><tbody data-rows="mi" data-sortable>${m.items.map(row).join('')}</tbody></table></div><template data-tpl="mi">${row({ id: '', type: 'link', title: '', link: '', contentId: '', image: '', parentId: '' })}</template><button type="button" class="btn btn-sm btn-light" data-add-row="mi">+ פריט</button><div class="adm-savebar"><button class="btn btn-primary px-4">שמירה</button></div></form>`, btn(A('menus', 'manage'), 'חזרה', 'btn-light'));
 }
 export async function menuItemsSave(id: number, f: FormData) {
   const g = (k: string) => f.getAll(k).map(String);
@@ -64,10 +64,19 @@ export async function menuItemsSave(id: number, f: FormData) {
 // ---------- A32 גלריות ----------
 export async function albumsManage() {
   const albums = await db.album.findMany({ orderBy: { id: 'asc' }, include: { _count: { select: { images: true } } } });
-  return card('ניהול גלריות', table(['ID', 'שם', 'תמונות', 'מידות', 'פעולות'], albums.map((a) => [String(a.id), esc(a.title), String(a._count.images), `${a.imageWidth}×${a.imageHeight}`, `<div class="d-flex gap-1">${btn(A('albums', 'images', { id: a.id }), 'ניהול תמונות', 'btn-light-primary')}${actBtn(AJ('albums', 'delete', a.id), 'הסרה', 'להסיר את הגלריה?')}</div>`])) +
+  return card('ניהול גלריות', table(['ID', 'שם', 'תמונות', 'מידות', 'פעולות'], albums.map((a) => [String(a.id), esc(a.title), String(a._count.images), `${a.imageWidth}×${a.imageHeight}`, `<div class="d-flex gap-1">${btn(A('albums', 'images', { id: a.id }), 'ניהול תמונות', 'btn-light-primary')}${btn(A('albums', 'album_configs', { id: a.id }), 'הגדרות', 'btn-light')}${actBtn(AJ('albums', 'delete', a.id), 'הסרה', 'להסיר את הגלריה?')}</div>`])) +
     `<form data-ajax action="${AJ('albums', 'create')}" class="d-flex gap-2 mt-3"><input class="form-control form-control-sm" style="max-width:260px" name="title" placeholder="שם גלריה חדשה" required><button class="btn btn-sm btn-success">+ הוספה</button></form>`);
 }
 /** "הוספת גלריה" (legacy menu item): name, then the images screen */
+export async function albumConfigs(id: number) {
+  const a = await db.album.findUnique({ where: { id } }); if (!a) return card('הגדרות גלריה', 'לא נמצא');
+  return card(`הגדרות · ${esc(a.title)}`, form(AJ('albums', 'save_configs', id), fText('imageWidth', 'רוחב תמונה', a.imageWidth, 'number') + fText('imageHeight', 'גובה תמונה', a.imageHeight, 'number') + fText('thumbPrec', 'יחס תמונה מזערית', a.thumbPrec, 'number')));
+}
+export async function albumConfigsSave(id: number, f: FormData) {
+  const n = (k: string, d: number) => Math.max(1, Math.trunc(+String(f.get(k) ?? '') || d));
+  await db.album.update({ where: { id }, data: { imageWidth: n('imageWidth', 1900), imageHeight: n('imageHeight', 893), thumbPrec: n('thumbPrec', 5) } });
+  return { status: 'success', message: 'נשמר' };
+}
 export const albumCreate = () => card('הוספת גלריה', `<form data-ajax action="${AJ('albums', 'create')}">${fText('title', 'שם *', '', 'text', 'required')}${fArea('description', 'תיאור:', '', 3)}<button class="btn btn-primary">שמירה</button></form>`);
 export async function albumImages(id: number) {
   const a = await db.album.findUnique({ where: { id }, include: { images: { orderBy: { sort: 'asc' } } } }); if (!a) return card('גלריה', 'לא נמצא');

@@ -2,7 +2,7 @@
 import { db } from '@/lib/db';
 import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, fImage, seoFields, tabs, shekel, dt, pager, type Opt, keepUnchanged } from './ui';
 
-export type Field = { name: string; label: string; type: 'text' | 'textarea' | 'html' | 'int' | 'money' | 'bool' | 'select' | 'date' | 'image' | 'json' | 'tiers' | 'countries'; options?: Opt[]; required?: boolean; help?: string; tab?: string };
+export type Field = { name: string; label: string; type: 'text' | 'textarea' | 'html' | 'int' | 'money' | 'bool' | 'status' | 'select' | 'date' | 'image' | 'json' | 'tiers' | 'countries'; options?: Opt[]; required?: boolean; help?: string; tab?: string };
 export type Col = { name: string; label: string; fmt?: (v: any, row: any) => string };
 export type Resource = {
   am: string; ac: string; editAc: string; model: string; title: string; singular: string;
@@ -15,9 +15,9 @@ const yes = (v: any) => (v ? '<span class="badge text-bg-success">פעיל</span
 const seoKeys = ['robots', 'metaTitle', 'metaKeywords', 'metaDescription', 'ogTitle', 'ogDescription', 'ogImage'];
 
 export const RESOURCES: Resource[] = [
-  { am: 'labels', ac: 'manage', editAc: 'edit', model: 'label', title: 'ניהול תוויות', singular: 'תווית', orderBy: { id: 'asc' },
+  { am: 'labels', ac: 'manage', editAc: 'edit', model: 'label', title: 'ניהול תוויות', singular: 'תווית', orderBy: { id: 'asc' }, viewUrl: (r) => r.image || '', // legacy "צפייה" opens the label image
     cols: [{ name: 'id', label: 'ID' }, { name: 'title', label: 'שם' }, { name: 'url', label: 'קישור' }, { name: 'status', label: 'סטטוס', fmt: yes }],
-    fields: [{ name: 'title', label: 'שם', type: 'text', required: true }, { name: 'url', label: 'קישור', type: 'text' }, { name: 'content', label: 'תוכן', type: 'html' }, { name: 'status', label: 'פעיל', type: 'bool' }, { name: 'image', label: 'תמונה ראשית', type: 'image', tab: 'תמונות' }], creatable: true, deletable: true },
+    fields: [{ name: 'title', label: 'שם', type: 'text', required: true }, { name: 'url', label: 'קישור', type: 'text' }, { name: 'content', label: 'תוכן', type: 'html' }, { name: 'status', label: 'סטטוס', type: 'status' }, { name: 'image', label: 'תמונה ראשית', type: 'image', tab: 'תמונות' }], creatable: true, deletable: true },
   { am: 'coupons', ac: 'manage', editAc: 'edit', model: 'coupon', title: 'ניהול קופונים', singular: 'קופון', orderBy: { id: 'desc' },
     cols: [{ name: 'code', label: 'קוד' }, { name: 'kind', label: 'סוג', fmt: (v) => ({ percent: 'אחוזים', amount: 'סכום', free_shipping: 'משלוח חינם' } as any)[v] || v }, { name: 'amount', label: 'ערך', fmt: (v) => String(Number(v)) }, { name: 'used', label: 'נוצל', fmt: (v, r) => `${v}${r.maxUses ? ' / ' + r.maxUses : ''}` }, { name: 'expiresAt', label: 'תפוגה', fmt: (v) => dt(v, false) }, { name: 'active', label: 'סטטוס', fmt: yes }],
     fields: [{ name: 'code', label: 'קוד קופון', type: 'text', required: true }, { name: 'kind', label: 'סוג', type: 'select', options: [['percent', 'אחוזים מהסל'], ['amount', 'סכום קבוע (₪)'], ['free_shipping', 'משלוח חינם']] }, { name: 'amount', label: 'ערך (אחוז או ₪)', type: 'money' }, { name: 'minTotal', label: 'מינימום סכום סל', type: 'money' }, { name: 'maxUses', label: 'מספר שימושים מרבי', type: 'int' }, { name: 'expiresAt', label: 'תאריך תפוגה', type: 'date' }, { name: 'active', label: 'פעיל', type: 'bool' }], creatable: true, deletable: true, defaults: { active: true } },
@@ -29,10 +29,10 @@ export const RESOURCES: Resource[] = [
     fields: [{ name: 'name', label: 'שם', type: 'text', required: true }, { name: 'code', label: 'קוד', type: 'text' }, { name: 'link', label: 'קישור', type: 'text' }], creatable: true, deletable: true },
   { am: 'pages', ac: 'manage', editAc: 'edit', model: 'page', title: 'ניהול עמודים', singular: 'עמוד', orderBy: { id: 'asc' }, seo: true, viewUrl: (r) => '/' + r.url,
     cols: [{ name: 'id', label: 'ID' }, { name: 'title', label: 'שם' }, { name: 'url', label: 'קישור', fmt: (v) => `<span dir="ltr">/${esc(v)}</span>` }, { name: 'active', label: 'סטטוס', fmt: yes }],
-    fields: [{ name: 'title', label: 'שם', type: 'text', required: true }, { name: 'url', label: 'קישור (slug)', type: 'text', help: 'שינוי הקישור משנה את כתובת העמוד. מומלץ להוסיף הפניית 301.' }, { name: 'content', label: 'תוכן', type: 'html' }, { name: 'active', label: 'פעיל', type: 'bool' }, { name: 'topImage', label: 'תמונה עליונה', type: 'image', tab: 'הגדרות עיצוביות' }, { name: 'header', label: 'header', type: 'textarea', tab: 'שונות' }, { name: 'cssClass', label: 'class', type: 'text', tab: 'שונות' }], creatable: true, deletable: true, defaults: { active: true } },
+    fields: [{ name: 'title', label: 'שם', type: 'text', required: true }, { name: 'url', label: 'קישור', type: 'text', help: 'שינוי הקישור משנה את כתובת העמוד. מומלץ להוסיף הפניית 301.' }, { name: 'content', label: 'תוכן', type: 'html' }, { name: 'active', label: 'סטטוס', type: 'status' }, { name: 'topImage', label: 'תמונה עליונה', type: 'image', tab: 'הגדרות עיצוביות' }, { name: 'header', label: 'header', type: 'textarea', tab: 'שונות' }, { name: 'cssClass', label: 'class', type: 'text', tab: 'שונות' }], creatable: true, deletable: true, defaults: { active: true } },
   { am: 'articles', ac: 'manage', editAc: 'edit', model: 'article', title: 'ניהול מאמרים', singular: 'מאמר', orderBy: { id: 'desc' }, seo: true, viewUrl: (r) => '/' + r.url, search: ['title'],
     cols: [{ name: 'id', label: 'ID' }, { name: 'title', label: 'שם' }, { name: 'createdAt', label: 'תאריך', fmt: (v) => dt(v, false) }, { name: 'status', label: 'סטטוס', fmt: yes }],
-    fields: [{ name: 'title', label: 'שם', type: 'text', required: true }, { name: 'url', label: 'קישור (slug)', type: 'text' }, { name: 'shortContent', label: 'תיאור מקוצר', type: 'textarea' }, { name: 'content', label: 'תוכן', type: 'html' }, { name: 'status', label: 'פעיל', type: 'bool' }, { name: 'categoryId', label: 'קטגוריה', type: 'int', tab: 'קטגוריות' }, { name: 'image', label: 'תמונה ראשית', type: 'image', tab: 'תמונות' }], creatable: true, deletable: true, defaults: { status: true } },
+    fields: [{ name: 'title', label: 'שם', type: 'text', required: true }, { name: 'url', label: 'קישור', type: 'text' }, { name: 'shortContent', label: 'תיאור מקוצר', type: 'textarea' }, { name: 'content', label: 'תוכן', type: 'html' }, { name: 'status', label: 'סטטוס', type: 'status' }, { name: 'categoryId', label: 'קטגוריה', type: 'int', tab: 'קטגוריות' }, { name: 'image', label: 'תמונה ראשית', type: 'image', tab: 'תמונות' }], creatable: true, deletable: true, defaults: { status: true } },
   { am: 'articles', ac: 'manage_categories', editAc: 'edit_category', model: 'articleCategory', title: 'קטגוריות מאמרים', singular: 'קטגוריה', orderBy: { id: 'asc' },
     cols: [{ name: 'id', label: 'ID' }, { name: 'name', label: 'כותרת' }, { name: 'url', label: 'קישור' }],
     fields: [{ name: 'name', label: 'כותרת', type: 'text', required: true }, { name: 'url', label: 'קישור', type: 'text' }], creatable: true, deletable: true },
@@ -52,7 +52,7 @@ export const RESOURCES: Resource[] = [
     cols: [{ name: 'id', label: 'ID' }, { name: 'name', label: 'כותרת' }, { name: 'kind', label: 'סוג' }],
     fields: [{ name: 'name', label: 'שם', type: 'text', required: true }, { name: 'kind', label: 'סוג', type: 'select', options: [['text', 'טקסט'], ['textarea', 'טקסט רחב'], ['number', 'מספר'], ['select', 'בחירה'], ['multi', 'בחירה מרובה'], ['image', 'תמונה'], ['file', 'קובץ'], ['checkbox', 'תיבת סימון'], ['date', 'תאריך'], ['hidden', 'hidden']] }], creatable: true, deletable: true },
   { am: 'shipping', ac: 'manage', editAc: 'edit', model: 'shippingMethod', title: 'ניהול משלוחים', singular: 'שיטת משלוח', orderBy: { sort: 'asc' },
-    cols: [{ name: 'id', label: 'ID' }, { name: 'name', label: 'שם' }, { name: 'price', label: 'מחיר', fmt: shekel }, { name: 'freeFrom', label: 'חינם', fmt: (v) => (v != null ? 'מעל ' + shekel(v) : '') }, { name: 'active', label: 'סטטוס', fmt: yes }],
+    cols: [{ name: 'id', label: 'ID' }, { name: 'name', label: 'שם' }, { name: 'price', label: 'מחיר', fmt: shekel }, { name: 'freeFrom', label: 'חינם', fmt: (v) => (v != null ? 'מעל ' + shekel(v) : '') }, { name: 'countries', label: 'רשימת ארצות', fmt: (v) => { const l = String(v || '').split(',').map((x) => x.trim()).filter(Boolean); return esc(l.slice(0, 6).join(', ') + (l.length > 6 ? ` ועוד ${l.length - 6}` : '')); } }, { name: 'active', label: 'סטטוס', fmt: yes }],
     fields: [{ name: 'name', label: 'שם', type: 'text', required: true }, { name: 'price', label: 'מחיר', type: 'money', tab: 'מחיר' }, { name: 'freeFrom', label: 'חינם מעל (סכום סל)', type: 'money', tab: 'מחיר' }, { name: 'groupPrice', label: 'מחיר לקבוצת "משתמשים שרכשו"', type: 'money', tab: 'מחיר' }, { name: 'content', label: 'תוכן', type: 'html' }, { name: 'sort', label: 'סדר', type: 'int' }, { name: 'active', label: 'פעיל', type: 'bool' }, { name: 'weights', label: 'משקלים', type: 'tiers', tab: 'משקלים', help: 'כשלשיטה אין מחיר קבוע, המחיר נקבע לפי משקל המשלוח (ק״ג): השורה הראשונה שה"עד משקל" שלה גדול או שווה למשקל.' }, { name: 'countries', label: 'רשימת ארצות', type: 'countries', tab: 'רשימת ארצות', help: 'השיטה מוצעת רק בארצות המסומנות. בלי סימון = בכל הארצות.' }], creatable: true, deletable: true, defaults: { active: true } },
   { am: 'PermanentRedirect', ac: 'list', editAc: 'edit', model: 'redirect', title: 'הפניות 301', singular: 'הפניה', orderBy: { id: 'asc' }, search: ['from', 'to'],
     cols: [{ name: 'id', label: 'ID' }, { name: 'from', label: 'מ', fmt: (v) => `<span dir="ltr">${esc(v)}</span>` }, { name: 'to', label: 'עד', fmt: (v) => `<span dir="ltr">${esc(v)}</span>` }],
@@ -74,6 +74,7 @@ export function renderField(f: Field, v: any, folder: string, ctx: { countries?:
     case 'json': return fArea(f.name, f.label, v, 4) + help;
     case 'html': return fArea(f.name, f.label, v, 12, true) + help;
     case 'bool': return fBool(f.name, f.label, v) + help;
+    case 'status': return fSelect(f.name, f.label, v ? '1' : '0', [['1', 'פעיל'], ['0', 'לא פעיל']]) + help;
     case 'select': return fSelect(f.name, f.label, v, f.options || []) + help;
     case 'int': return fText(f.name, f.label, v ?? '', 'number') + help;
     case 'money': return fText(f.name, f.label, v === null || v === undefined ? '' : Number(v), 'number', 'step="0.01"') + help;
@@ -86,7 +87,7 @@ export function renderField(f: Field, v: any, folder: string, ctx: { countries?:
 export function coerce(f: Field, raw: FormDataEntryValue | null) {
   const s = raw === null ? null : String(raw).trim();
   switch (f.type) {
-    case 'bool': return s === '1' || s === 'on' || s === 'true';
+    case 'bool': case 'status': return s === '1' || s === 'on' || s === 'true';
     case 'int': return s ? Math.trunc(Number(s)) : null;
     case 'money': return s ? Number(s) : null;
     case 'date': return s ? new Date(s) : null;
@@ -106,7 +107,7 @@ export async function listScreen(r: Resource, sp: Record<string, string>) {
   const search = r.search ? `<form method="get" action="/admin" class="d-flex gap-2 mb-3"><input type="hidden" name="am" value="${r.am}"><input type="hidden" name="ac" value="${r.ac}"><input class="form-control form-control-sm" style="max-width:280px" name="q" value="${esc(sp.q || '')}" placeholder="חיפוש..."><button class="btn btn-sm btn-primary">חיפוש</button></form>` : '';
   const body = search + table([...r.cols.map((c) => c.label), 'פעולות'], rows.map((row: any) => [
     ...r.cols.map((c) => (c.fmt ? c.fmt(row[c.name], row) : esc(row[c.name]))),
-    `<div class="d-flex gap-1 flex-wrap">${btn(A(r.am, r.editAc, { id: row.id }), 'עריכה', 'btn-light-primary')}${r.viewUrl ? btn(r.viewUrl(row), 'צפייה', 'btn-light') : ''}${r.model === 'campaign' ? btn(A('campaigns', 'statistics', { id: row.id }), 'דו"חות', 'btn-light') : ''}${r.deletable ? actBtn(AJ(r.am, 'delete_' + r.model, row.id), 'הסרה', 'להסיר את הרשומה?') : ''}</div>`,
+    `<div class="d-flex gap-1 flex-wrap">${btn(A(r.am, r.editAc, { id: row.id }), 'עריכה', 'btn-light-primary')}${r.viewUrl && r.viewUrl(row) ? btn(r.viewUrl(row), 'צפייה', 'btn-light') : ''}${r.model === 'campaign' ? btn(A('campaigns', 'statistics', { id: row.id }), 'דו"חות', 'btn-light') : ''}${r.deletable ? actBtn(AJ(r.am, 'delete_' + r.model, row.id), 'הסרה', 'להסיר את הרשומה?') : ''}</div>`,
   ])) + pager(A(r.am, r.ac, { q: sp.q }), page, Math.ceil(total / per), total);
   const reorder = r.model === 'orderStatus' ? btn(A('orders', 'reorder_status'), 'סידור מחדש', 'btn-light') : '';
   return card(r.title, body, reorder + (r.creatable ? btn(A(r.am, r.editAc, { id: 0 }), 'הוספת ' + r.singular, 'btn-success') : ''));
@@ -126,14 +127,14 @@ export async function editScreen(r: Resource, id: number) {
     inner += r.fields.map((f) => renderField(f, row[f.name], folder, ctx)).join('');
     if (r.seo) inner += `<h5 class="mt-4 mb-3 border-top pt-3">SEO</h5>` + seoFields(row);
   }
-  const tools = btn(A(r.am, r.ac), 'חזרה לרשימה', 'btn-light') + (id && r.viewUrl ? btn(r.viewUrl(row), 'צפייה באתר', 'btn-light') : '');
+  const tools = btn(A(r.am, r.ac), 'חזרה לרשימה', 'btn-light') + (id && r.viewUrl && r.viewUrl(row) ? btn(r.viewUrl(row), 'צפייה באתר', 'btn-light') : '');
   return card(`${id ? 'עריכת' : 'הוספת'} ${r.singular}${id ? ` #${id}` : ''}`, form(AJ(r.am, 'save_' + r.model, id), inner), tools);
 }
 
 export async function saveResource(r: Resource, id: number, f: FormData) {
   const data: any = {};
   // a switch posts a hidden "0" and, when on, a "1" with the same name: the field is on if any value is "1"
-  for (const fl of r.fields) { if (f.has(fl.name)) data[fl.name] = fl.type === 'bool' ? f.getAll(fl.name).map(String).includes('1') : coerce(fl, f.get(fl.name)); }
+  for (const fl of r.fields) { if (f.has(fl.name)) data[fl.name] = fl.type === 'bool' || fl.type === 'status' ? f.getAll(fl.name).map(String).includes('1') : coerce(fl, f.get(fl.name)); }
   for (const fl of r.fields) {
     if (fl.type === 'tiers' && f.has(fl.name)) { const u = f.getAll('w_upto').map(String), pr = f.getAll('w_price').map(String); data[fl.name] = JSON.stringify(u.map((x, i) => ({ x: x.trim(), p: (pr[i] || '').trim() })).filter((t) => t.x !== '' && t.p !== '' && Number(t.x) > 0 && Number(t.p) >= 0).map((t) => ({ upTo: Number(t.x), price: Number(t.p) })).sort((a, b) => a.upTo - b.upTo)); }
     if (fl.type === 'countries' && f.has(fl.name)) data[fl.name] = f.getAll(fl.name + '_c').map(String).join(',');

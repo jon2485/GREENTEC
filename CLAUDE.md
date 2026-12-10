@@ -256,3 +256,18 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   (`TAB_ICONS` in `lib/admin/ui.ts`), menu search box ("איפה זה?") that ignores Hebrew final letters; Enter opens the first hit.
 - `tests/e2e/admin-mobile.spec.ts`: every menu screen + product/order/user card at 390 / 820 / 1440 – nothing wider than the
   window, no sideways tables below 992px; drawer, bottom bar, filter fold and compact sidebar work.
+
+## 19. Second parity pass against the legacy admin (2026-12-10, owner: "everything must work perfectly, incl. tabs and buttons")
+
+- `tools/admin-parity/parity.js` runs in the owner's logged-in browser on www.greentec.co.il and compares, per legacy menu screen
+  (+ its first list row and edit screen), tabs / buttons / labels / columns / titles with the new screen (labels only).
+- Rebuilt like legacy: order view = tabs פרטים · מוצרים · הערות הזמנה · מידע (Client / OS) · זיכויים · קבצים ("שליחה" re-sends the
+  download e-mail, `orders/send_files`); user card = tabs חשבון אישי · הזמנות · זיכויים · הזמנות ספק · sms (+ הרשאות הורדה);
+  `#<tab key>` in an admin address opens that tab. Legacy labels everywhere (product editor, settings, SEO + "Facebook",
+  "סטטוס" select on pages / articles / labels, image widget "בחירת תמונה / שינוי / הסרה"), "כללי" tabs on single-tab screens,
+  menus "עריכה", shipping "רשימת ארצות", albums "הגדרות" (`albums/album_configs`), product labels tab as a table, bulk price
+  "הבא", property lists overview, label "צפייה".
+- סטטיסטיקת מוצרים = last 90 days from `ProductStatDay` (views, added to cart, wishlist – carts/wishes were never counted before).
+- `tests/e2e/admin-actions.spec.ts`: every screen – tabs open, internal links answer 200, save forms post to adminAjax, no JS errors.
+- Still different on purpose: "עריכה באתר" (legacy front-end editor), "מחק הכל", "התחברות" (login as user), GoogleShopping list
+  (one feed), coupons start from zero (agreed), legacy "תוספת מחיר" = the 3 prices (agreed).

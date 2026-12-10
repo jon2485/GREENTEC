@@ -52,7 +52,7 @@ test.describe('התאמה לניהול הישן', () => {
   test('מוצר: שדות מאפיינים (רוחב, אורך, מידה, אריזות) ומוצר קופה מוצע בקופה', async ({ page, browser, watch }) => {
     const p = await db.product.findFirst({ where: { status: 1, physicalPrice: { not: null }, variantsJson: '', quantity: null }, orderBy: { id: 'asc' } })
       || await db.product.findFirst({ where: { status: 1, price: { not: null }, variantsJson: '', digitalPrice: null }, orderBy: { id: 'asc' } });
-    const offer = await db.product.findFirst({ where: { status: 1, id: { not: p!.id }, variantsJson: '' }, orderBy: { id: 'desc' } });
+    const offer = await db.product.findFirst({ where: { status: 1, id: { not: p!.id }, variantsJson: '', OR: [{ quantity: null }, { quantity: { gt: 0 } }] }, orderBy: { id: 'desc' } }); // in stock: a sold-out item is never offered
     const before = { ...offer! };
     try {
       await loginAdmin(page);
@@ -164,4 +164,52 @@ test('חיפוש מסך בתפריט: "קופון" (אות סופית) מוצא 
   await expect(page).toHaveURL(/am=coupons&ac=manage/);
   // every button gets an icon by what it does
   await expect(page.locator('.adm-card .btn-success i.icon-plus').first()).toBeVisible();
+});
+
+test.describe('מבנה זהה לניהול הישן', () => {
+  test('צפייה בהזמנה: כרטיסיות פרטים · מוצרים · הערות הזמנה · מידע · זיכויים · קבצים', async ({ page }) => {
+    const o = await db.order.findFirst({ where: { items: { some: {} } }, orderBy: { id: 'desc' } });
+    await loginAdmin(page); await page.goto(`/admin?am=orders&ac=view&id=${o!.id}`);
+    const tabs = (await page.locator('.adm-tabs .nav-link').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim());
+    expect(tabs).toEqual(['פרטים', 'מוצרים', 'הערות הזמנה', 'מידע', 'זיכויים', 'קבצים']);
+    for (const t of ['פרטי הזמנה', 'פרטי תשלום', 'פרטי לקוח', 'פרטי משלוח', 'הערות לקוח']) await expect(page.locator('#ord-details .card-title', { hasText: t }).first()).toBeVisible();
+    await page.locator('.adm-tabs [data-tab-key="items"]').click();
+    await expect(page.locator('#ord-items thead')).toContainText('תמונה');
+    await expect(page.locator('#ord-items')).toContainText('סכום ביניים');
+    await page.goto(`/admin?am=orders&ac=view&id=${o!.id}#info`);
+    await expect(page.locator('#ord-info')).toBeVisible();
+    await expect(page.locator('#ord-info .card-title', { hasText: 'OS' })).toBeVisible();
+  });
+
+  test('כרטיס משתמש: כרטיסיות חשבון אישי · הזמנות · זיכויים · sms', async ({ page }) => {
+    const u = await db.user.findFirst({ where: { type: 0 }, orderBy: { id: 'desc' } });
+    await loginAdmin(page); await page.goto(`/admin?am=user&ac=edit_user&id=${u!.id}`);
+    const tabs = (await page.locator('.adm-tabs .nav-link').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim());
+    expect(tabs.slice(0, 3)).toEqual(['חשבון אישי', 'הזמנות', 'זיכויים']);
+    expect(tabs).toContain('sms');
+    await expect(page.locator('#usr-account label', { hasText: 'שם משתמש (כתובת מייל)' })).toBeVisible();
+  });
+
+  test('גלריה → הגדרות: רוחב, גובה ויחס תמונה מזערית נשמרים', async ({ page }) => {
+    const a = await db.album.findFirst({ orderBy: { id: 'asc' } });
+    await loginAdmin(page); await page.goto('/admin?am=albums&ac=manage');
+    await page.locator(`a[href$="am=albums&ac=album_configs&id=${a!.id}"]`).click();
+    await page.fill('input[name="thumbPrec"]', String(a!.thumbPrec + 1));
+    await page.locator('.adm-savebar button').click();
+    await expect.poll(async () => (await db.album.findUnique({ where: { id: a!.id } }))!.thumbPrec).toBe(a!.thumbPrec + 1);
+    await db.album.update({ where: { id: a!.id }, data: { thumbPrec: a!.thumbPrec } });
+  });
+
+  test('סטטיסטיקת מוצרים: 90 ימים אחרונים, צפייה והוספה לסל נספרות', async ({ page, request }) => {
+    const p = await db.product.findFirst({ where: { status: 1, digitalPrice: { gt: 0 }, variantsJson: '' }, orderBy: { id: 'desc' } });
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+    const before = await db.productStatDay.findUnique({ where: { productId_day: { productId: p!.id, day } } });
+    await page.goto('/' + p!.urlPath.replace(/^\/+/, ''));
+    await page.request.post('/api/cart', { data: { id: p!.id, mode: 'digital' } });
+    await expect.poll(async () => { const r = await db.productStatDay.findUnique({ where: { productId_day: { productId: p!.id, day } } }); return [(r?.views || 0) - (before?.views || 0), (r?.carts || 0) - (before?.carts || 0)]; }).toEqual([1, 1]);
+    await loginAdmin(page); await page.goto('/admin?am=userwatch&ac=products_statistics');
+    await expect(page.locator('.adm-content')).toContainText('90 ימים אחרונים');
+    await expect(page.locator('.adm-content')).toContainText(p!.name);
+    void request;
+  });
 });

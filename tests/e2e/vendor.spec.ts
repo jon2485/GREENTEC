@@ -47,11 +47,12 @@ test.describe('משתמש ספק', () => {
       // admin: user card → הזמנות ספק, tick סטטוס
       const ctx3 = await browser.newContext(); const a = await ctx3.newPage();
       await loginAdmin(a);
-      await a.goto(`/admin?am=user&ac=edit_user&id=${vendor.id}`);
-      const card = a.locator('#supplier');
-      await expect(card).toContainText('הזמנות ספק – מכירות של המוצרים שלו (');
+      await a.goto(`/admin?am=user&ac=edit_user&id=${vendor.id}#supplier`); // the link opens the "הזמנות ספק" tab
+      const card = a.locator('#usr-supplier');
+      await expect(card).toBeVisible();
+      await expect(card).toContainText('מכירות של המוצרים המקושרים');
       await expect(card.locator('tbody tr', { hasText: num })).toHaveCount(1);
-      await expect(card.locator('thead')).toContainText('שולם לספק');
+      await expect(card.locator('thead')).toContainText('סטטוס');
       const item = await db.orderItem.findFirst({ where: { orderId: order.id, productId: prod!.id } });
       const [res] = await Promise.all([a.waitForResponse((r) => r.url().includes('update_order_item_status')), card.locator(`[data-supplier-item="${item!.id}"]`).check()]);
       expect((await res.json()).status).toBe('success');
