@@ -211,8 +211,8 @@
       // newest first: by default only the latest window (cheap for the legacy server); { full: true } reads the whole list
       const live = (opt.full ? await dt('/orders/admin_orders_list') : (await dtPart('/orders/admin_orders_list', 0, opt.recent || 4000)).data).map(liveOrderRow); const byId = new Map(live.map((o) => [o.id, o]));
       const todo = []; S.counts.why = {};
-      for (let i = 0; i < live.length; i += 5000) {
-        const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'orderDiff', records: live.slice(i, i + 5000).map((o) => ({ id: o.id, pay: o.paymentStatus, st: o.orderStatus, total: o.total })) }) }).then((x) => x.json()).catch((e) => ({ error: String(e.message) }));
+      for (let i = 0; i < live.length; i += 1000) { // the import takes at most 1000 records a call
+        const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'orderDiff', records: live.slice(i, i + 1000).map((o) => ({ id: o.id, pay: o.paymentStatus, st: o.orderStatus, total: o.total })) }) }).then((x) => x.json()).catch((e) => ({ error: String(e.message) }));
         if (!Array.isArray(r.ids)) throw new Error('orderDiff: ' + JSON.stringify(r).slice(0, 80)); // never treat a failed answer as "nothing changed"
         todo.push(...r.ids); for (const [k, v] of Object.entries(r.why || {})) S.counts.why[k] = (S.counts.why[k] || 0) + v;
       }
@@ -229,9 +229,14 @@
       }
       if (!opt.skipStock) {
         S.stage = 'live: stock'; const ids = (await getJ('what=productIds&tracked=1')).ids || []; const recs = []; S.progress.stock = { done: 0, total: ids.length };
-        for (const id of ids) { const d = await page('/admin?am=products&ac=edit&id=' + id); const e = d.querySelector('[name="product[quantity]"]'); if (e) recs.push({ id, q: e.getAttribute('value') ?? '' }); S.progress.stock.done++; }
-        const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'stock', records: recs, dry: !!opt.dry }) }).then((x) => x.json());
-        S.counts.stock = { checked: r.checked, changed: r.changed };
+        let k = 0; const one = async () => { while (k < ids.length) { const id = ids[k++]; const d = await page('/admin?am=products&ac=edit&id=' + id); const e = d.querySelector('[name="product[quantity]"]'); if (e) recs.push({ id, q: e.getAttribute('value') ?? '' }); S.progress.stock.done++; } };
+        await Promise.all(Array.from({ length: opt.stockWorkers || 4 }, one)); // ≈ 3,500 edit pages – 4 at a time
+        S.counts.stock = { checked: 0, changed: 0 };
+        for (let i = 0; i < recs.length; i += 1000) { // the import takes at most 1000 records a call
+          const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'stock', records: recs.slice(i, i + 1000), dry: !!opt.dry }) }).then((x) => x.json());
+          if (typeof r.checked !== 'number') throw new Error('stock: ' + JSON.stringify(r).slice(0, 80));
+          S.counts.stock.checked += r.checked; S.counts.stock.changed += r.changed;
+        }
       }
       S.stage = 'done';
     } catch (e) { S.stage = 'error: ' + String(e.message).slice(0, 120); }
