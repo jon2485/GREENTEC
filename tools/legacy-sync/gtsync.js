@@ -208,7 +208,8 @@
         if (!opt.dry) await push('users', recs);
       }
       S.stage = 'live: orders';
-      const live = (await dt('/orders/admin_orders_list')).map(liveOrderRow); const byId = new Map(live.map((o) => [o.id, o]));
+      // newest first: by default only the latest window (cheap for the legacy server); { full: true } reads the whole list
+      const live = (opt.full ? await dt('/orders/admin_orders_list') : (await dtPart('/orders/admin_orders_list', 0, opt.recent || 4000)).data).map(liveOrderRow); const byId = new Map(live.map((o) => [o.id, o]));
       const todo = []; S.counts.why = {};
       for (let i = 0; i < live.length; i += 5000) {
         const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'orderDiff', records: live.slice(i, i + 5000).map((o) => ({ id: o.id, pay: o.paymentStatus, st: o.orderStatus, total: o.total })) }) }).then((x) => x.json());
@@ -219,7 +220,7 @@
         const batch = []; for (const id of todo.slice(i, i + 50)) { batch.push({ list: byId.get(id), view: await orderView(id) }); S.progress.orders.done++; }
         if (!opt.dry) await push('orders', batch);
       }
-      S.legacyTotals = {};
+      S.legacyTotals = { scope: opt.full ? 'all' : 'latest ' + live.length };
       for (const o of live) { const t = (S.legacyTotals[o.paymentStatus] = S.legacyTotals[o.paymentStatus] || { n: 0, sum: 0 }); t.n++; t.sum += Number(String(o.total).replace(/[^\d.\-]/g, '')) || 0; }
       if (!opt.skipSuppliers) {
         S.stage = 'live: supplier ticks'; const sup = known.suppliers || []; S.progress.suppliers = { done: 0, total: sup.length }; S.counts.supplierPaidRows = 0;
