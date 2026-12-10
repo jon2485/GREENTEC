@@ -286,3 +286,8 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   "קובץ דיגיטלי: חסר – היה באתר הישן" lists what the owner still has to upload (143 on 2026-12-10, 9 of them ever bought).
 - Final sync: `__gtsync.runLive()` from any browser logged in to the legacy admin (no IndexedDB exports needed); latest 4,000
   orders by default; stock reads ≈ 3,500 edit pages (≈ 25 min). Rehearsed 2026-12-10: 31 users + 71 orders + 12 stock changes, legacy = staging (max order 44420).
+- Product ids: legacy ids (≤ the legacy max) belong to the legacy catalog – orders, supplier lines and grants are matched by them.
+  Products made on the new site live at 20000+ (POST `kind: 'renumber'` moved the ₪1 test product and "אברהם פריד – תשפ"ז" there,
+  and resets the sequence). A product added on the legacy site after the copy: create it in the new admin, then renumber it to its
+  legacy id (`{from: <new id>, to: <legacy id>}`); `runLive` lists such products (`counts.legacyProductsMissingHere`).
+  Categories checked live 2026-12-10: 3,899/3,899 shared products in exactly the legacy categories.

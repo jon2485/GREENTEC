@@ -12,6 +12,9 @@ to `POST /api/migrate/personal` on staging. It never returns personal data to th
    compares only id / payment status / order status / total: `kind: 'orderDiff'`), "שולם לספק" ticks, stock of products that
    count stock. `runLive({ dry: true })` reads and counts without writing. This is the cutover sync. Orders: the latest 4,000 by default
    (`{ recent: n }`), `{ full: true }` re-checks the whole list (heavy for the legacy server – run it at a quiet hour).
+   It also lists products added on the legacy site after the catalog copy (`counts.legacyProductsMissingHere`). Such a product is
+   created in the new admin and then given its legacy id: POST `kind: 'renumber'`, `records: [{ from: <new id>, to: <legacy id> }]`
+   (orders, supplier lines and download rights are matched by legacy product id). Products made on the new site live at 20000+.
 3. `__gtsync.supplierModes(false)` – while the front session is a supplier (legacy "התחברות כמשתמש", owner's approval only):
    applies the exact purchase type of his lines from "רכישות למוצרים שלי" ([מוצר דיגיטלי]).
 4. Check: `GET /api/migrate/personal?what=summary` (orders per payment status + sums, users, grants, ticks),

@@ -223,6 +223,12 @@
       }
       S.legacyTotals = { scope: opt.full ? 'all' : 'latest ' + live.length };
       for (const o of live) { const t = (S.legacyTotals[o.paymentStatus] = S.legacyTotals[o.paymentStatus] || { n: 0, sum: 0 }); t.n++; t.sum += Number(String(o.total).replace(/[^\d.\-]/g, '')) || 0; }
+      if (!opt.skipProducts) { // products added on the legacy site after the catalog copy (ids + names only – to copy before the switch)
+        S.stage = 'live: new legacy products';
+        const lp = (await dtPart('/products/admin_products_list', 0, 4000)).data.map((r) => ({ id: +strip(r[0]), name: strip(String(r[1]).replace(/<br[^>]*>[\s\S]*$/i, '')).slice(0, 80) }));
+        const here = new Set(((await getJ('what=productCats')).rows || []).map((r) => r[0]));
+        S.counts.legacyProducts = lp.length; S.counts.legacyProductsMissingHere = lp.filter((p) => !here.has(p.id));
+      }
       if (!opt.skipSuppliers) {
         S.stage = 'live: supplier ticks'; const sup = known.suppliers || []; S.progress.suppliers = { done: 0, total: sup.length }; S.counts.supplierPaidRows = 0;
         for (const id of sup) { const c = await userCard(id, true); const rows = (c.supplier || []); S.counts.supplierPaidRows += rows.filter((x) => x.paid).length; for (let i = 0; i < rows.length; i += 1000) if (!opt.dry) await push('supplierPaid', rows.slice(i, i + 1000)); S.progress.suppliers.done++; }

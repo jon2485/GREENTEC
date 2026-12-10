@@ -17,6 +17,25 @@ export async function POST(req: Request) {
   if (!tokenOk(tokenFrom(req, body))) return json(req, { error: 'unauthorized' }, 401);
   const kind = String(body?.kind || ''); const recs = body?.records; const dry = !!body?.dry;
   if (!Array.isArray(recs) || recs.length > 1000) return json(req, { error: 'bad batch' }, 400);
+  if (kind === 'renumber') { // move products to other ids: [{ from, to? }] (no "to" = next id from 20000 up, the new site's own range)
+    // legacy ids must stay free for the legacy catalog (orders / supplier lines / grants are matched by legacy product id)
+    const out: any[] = [];
+    await db.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`SELECT setval(pg_get_serial_sequence('"Product"','id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM "Product" WHERE id >= 20000), 19999), true)`);
+      for (const r of recs) {
+        const from = +r.from; const ex = await tx.product.findUnique({ where: { id: from }, select: { id: true, name: true } }); if (!ex) { out.push({ from, error: 'not found' }); continue; }
+        let to = +r.to || 0;
+        if (to && await tx.product.findUnique({ where: { id: to }, select: { id: true } })) { out.push({ from, to, error: 'target taken' }); continue; }
+        if (!to) to = Number((await tx.$queryRawUnsafe<{ n: bigint }[]>(`SELECT nextval(pg_get_serial_sequence('"Product"','id')) AS n`))[0].n);
+        if (dry) { out.push({ from, to, name: ex.name, dry: true }); continue; }
+        await tx.$executeRawUnsafe(`UPDATE "Product" SET id = $1 WHERE id = $2`, to, from); // FKs cascade on update
+        for (const t of ['ProductStat', 'ProductStatDay', 'DownloadLog']) await tx.$executeRawUnsafe(`UPDATE "${t}" SET "productId" = $1 WHERE "productId" = $2`, to, from);
+        out.push({ from, to, name: ex.name });
+      }
+      await tx.$executeRawUnsafe(`SELECT setval(pg_get_serial_sequence('"Product"','id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM "Product" WHERE id >= 20000), 19999), true)`);
+    });
+    return json(req, { moved: out });
+  }
   if (kind === 'orderDiff') { // live legacy list reduced to id/pay/status/total → ids to re-read (no personal data in or out)
     const { orderDiff } = await import('@/lib/legacyPersonal');
     const out = await orderDiff(recs); const why: Record<string, number> = {}; for (const o of out) why[o.why] = (why[o.why] || 0) + 1;
