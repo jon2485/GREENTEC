@@ -89,17 +89,22 @@ export async function alertMissingFiles(orderId: number) {
   try {
     const o = await db.order.findUnique({ where: { id: orderId }, select: { id: true, orderNumber: true, isTest: true, items: { select: { id: true, name: true, mode: true, product: { select: { id: true, name: true, digitalFile: true, onlyDigital: true, bundleItems: { select: { product: { select: { id: true, name: true, digitalFile: true } } } } } } } } } });
     if (!o) return false;
-    const missing: { id: number; name: string }[] = [];
+    const missing: { id: number; name: string }[] = []; const manual: { id: number; name: string }[] = [];
     for (const i of o.items) {
       const p = i.product; if (!p || !(i.mode === 'digital' || i.mode === 'both' || p.onlyDigital)) continue;
       const parts = p.bundleItems.length ? [p, ...p.bundleItems.map((b) => b.product)] : [p];
       const with_ = parts.filter((x) => x.digitalFile);
       if (!with_.length) missing.push({ id: p.id, name: p.name }); else if (p.bundleItems.length) for (const b of p.bundleItems) if (!b.product.digitalFile) missing.push({ id: b.product.id, name: b.product.name });
+      // legacy "file" that is only a note ("יישלח במייל") – the team sends the content by e-mail, as on the legacy site
+      for (const x of with_) if (/\.txt$/i.test(x.digitalFile)) manual.push({ id: x.id, name: x.name });
     }
-    if (!missing.length) return false;
+    if (!missing.length && !manual.length) return false;
     const to = ((await db.setting.findUnique({ where: { key: 'email' } }))?.value || '').trim() || 'sales@greentec.co.il';
-    const list = missing.map((m) => `<li><a href="${esc(SITE)}/admin?am=products&ac=edit&id=${m.id}#digital">${esc(m.name)}</a> (#${m.id})</li>`).join('');
-    const body = `<p>בהזמנה <b dir="ltr">${esc(num(o))}</b>${o.isTest ? ' [הזמנת בדיקה]' : ''} נקנתה הורדה של מוצר שאין לו קובץ באתר:</p><ul>${list}</ul><p>הלקוח רואה באזור האישי "הקובץ יהיה זמין להורדה בקרוב". ברגע שתעלו את הקובץ (עריכת מוצר → קבצים דיגיטליים) כפתור ההורדה יופיע אצלו מעצמו.</p>${button(`${SITE}/admin?am=orders&ac=view&id=${o.id}`, 'לצפייה בהזמנה')}`;
-    return await sendMail(to, `נדרש קובץ להורדה – הזמנה ${num(o)}`, wrap('נמכר מוצר דיגיטלי בלי קובץ', body), '').catch(() => false);
+    const li = (m: { id: number; name: string }) => `<li><a href="${esc(SITE)}/admin?am=products&ac=edit&id=${m.id}#digital">${esc(m.name)}</a> (#${m.id})</li>`;
+    const head = `<p>הזמנה <b dir="ltr">${esc(num(o))}</b>${o.isTest ? ' [הזמנת בדיקה]' : ''}:</p>`;
+    const a = missing.length ? `<p><b>נקנתה הורדה של מוצר שאין לו קובץ באתר:</b></p><ul>${missing.map(li).join('')}</ul><p>הלקוח רואה באזור האישי "הקובץ יהיה זמין להורדה בקרוב". ברגע שתעלו את הקובץ (עריכת מוצר → קבצים דיגיטליים) כפתור ההורדה יופיע אצלו מעצמו.</p>` : '';
+    const b = manual.length ? `<p><b>מוצרים שנשלחים ללקוח במייל (כמו באתר הישן):</b></p><ul>${manual.map(li).join('')}</ul><p>יש לשלוח ללקוח את התוכן למייל שבהזמנה.</p>` : '';
+    const subject = missing.length ? `נדרש קובץ להורדה – הזמנה ${num(o)}` : `לשלוח ללקוח במייל – הזמנה ${num(o)}`;
+    return await sendMail(to, subject, wrap(missing.length ? 'נמכר מוצר דיגיטלי בלי קובץ' : 'נמכר מוצר שנשלח במייל', head + a + b + button(`${SITE}/admin?am=orders&ac=view&id=${o.id}`, 'לצפייה בהזמנה')), '').catch(() => false);
   } catch { return false; }
 }
