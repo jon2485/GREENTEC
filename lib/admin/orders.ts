@@ -20,18 +20,23 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
   if (sp.oid) where.id = +sp.oid;
   if (sp.onum) where.orderNumber = { contains: sp.onum };
   if (sp.name) where.OR = [{ firstName: { contains: sp.name, mode: 'insensitive' } }, { lastName: { contains: sp.name, mode: 'insensitive' } }, { email: { contains: sp.name, mode: 'insensitive' } }, { phone: { contains: sp.name } }];
+  // עיר: ignores spaces/quotes typed differently ("תל אביב" finds "תל-אביב" too: dash and space are interchangeable)
+  if (sp.city?.trim()) { const c = sp.city.trim(); const alt = c.includes('-') ? c.replace(/-/g, ' ') : c.replace(/ /g, '-'); where.AND = [...(where.AND || []), { OR: [{ city: { contains: c, mode: 'insensitive' } }, { city: { contains: alt, mode: 'insensitive' } }] }]; }
   if (sp.pm) where.paymentMethod = +sp.pm;
   if (sp.ship) where.shippingMethodId = +sp.ship;
   if (sp.ps) where.paymentStatus = sp.ps;
   if (sp.us) where.userStatusId = +sp.us;
   if (sp.from || sp.to) where.createdAt = { ...(sp.from ? { gte: israelDay(sp.from) } : {}), ...(sp.to ? { lte: israelDay(sp.to, true) } : {}) };
   const per = 50; const page = Math.max(1, +sp.page || 1);
-  const [rows, total, statuses, ships] = await Promise.all([
+  const [rows, total, statuses, ships, cities] = await Promise.all([
     db.order.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * per, take: per }), db.order.count({ where }),
     db.orderStatus.findMany({ orderBy: [{ sort: 'asc' }, { id: 'asc' }] }), db.shippingMethod.findMany({ orderBy: { sort: 'asc' } }),
+    // the most common cities, as suggestions while typing
+    db.order.groupBy({ by: ['city'], where: { deleted, city: { not: '' } }, _count: { city: true }, orderBy: { _count: { city: 'desc' } }, take: 300 }),
   ]);
   const stOpts: Opt[] = statuses.map((s) => [s.id, s.title]);
   const filters = filterBar('orders', deleted ? 'deleted_list' : 'manage', fcol('oid', 'ID', sp.oid, 'number', 'col-6 col-md-1') + fcol('onum', 'מספר הזמנה', sp.onum) + fcol('name', 'שם מלא / מייל / טלפון', sp.name) +
+    `<div class="col-6 col-md-2"><label class="form-label small mb-1">עיר</label><input class="form-control form-control-sm" name="city" value="${esc(sp.city || '')}" list="admCities" autocomplete="off"><datalist id="admCities">${[...new Set(cities.map((c) => c.city.trim()))].map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>` +
     fcolSel('pm', 'שיטת תשלום', sp.pm, PAY_METHODS) + fcolSel('ship', 'שיטת משלוח', sp.ship, ships.map((s) => [s.id, s.name])) + fcolSel('ps', 'מצב תשלום', sp.ps, PAY_STATUS) + fcolSel('us', 'מצב הזמנה', sp.us, stOpts) +
     fcol('from', 'מתאריך', sp.from, 'date') + fcol('to', 'עד תאריך', sp.to, 'date'));
   const qs = Object.fromEntries(Object.entries(sp).filter(([k]) => !['page', 'am', 'ac'].includes(k)));

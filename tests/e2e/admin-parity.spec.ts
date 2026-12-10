@@ -140,3 +140,16 @@ test.describe('דפים שלא נמצאו (404)', () => {
     expect(await db.notFoundLog.count({ where: { path: { in: ['/wp-login.php', '/.env'] } } })).toBe(0);
   });
 });
+
+test('ניהול הזמנות: חיפוש לפי עיר הלקוח (גם "תל אביב" מוצא "תל-אביב")', async ({ page }) => {
+  const tag = 'עירבדיקה' + Date.now();
+  const a = await db.order.create({ data: { paymentStatus: 'pending', total: 5, email: 'city-a@test.local', firstName: 'א', city: `${tag}-צפון`, isTest: true } });
+  const b = await db.order.create({ data: { paymentStatus: 'pending', total: 5, email: 'city-b@test.local', firstName: 'ב', city: 'עיר אחרת', isTest: true } });
+  await loginAdmin(page);
+  await page.goto(`/admin?am=orders&ac=manage&city=${encodeURIComponent(tag + ' צפון')}`);
+  await expect(page.locator(`a[href$="am=orders&ac=view&id=${a.id}"]`).first()).toBeAttached();
+  await expect(page.locator(`a[href$="am=orders&ac=view&id=${b.id}"]`)).toHaveCount(0);
+  await expect(page.locator('input[name="city"]')).toHaveValue(tag + ' צפון');
+  expect(await page.locator('#admCities option').count()).toBeGreaterThan(0);
+  await db.order.deleteMany({ where: { id: { in: [a.id, b.id] } } });
+});
