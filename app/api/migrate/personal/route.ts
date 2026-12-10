@@ -119,6 +119,15 @@ export async function GET(req: Request) {
     try { return cors(req, new NextResponse(await screen(sp.am || '', sp.ac || '', +sp.id || 0, sp, admin), { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }
     catch (e) { return cors(req, new NextResponse('ERR ' + String((e as Error).message || e).slice(0, 200), { status: 500 })); }
   }
+  if (what === 'vendorcheck') { // new-site orders of the last days: why a sale does / does not reach the supplier (no personal data)
+    const days = Math.min(30, Math.max(1, Number(u.searchParams.get('days') || 3)));
+    const orders = await db.order.findMany({ where: { legacy: false, createdAt: { gte: new Date(Date.now() - days * 864e5) } }, orderBy: { id: 'desc' }, take: 40,
+      select: { id: true, createdAt: true, paidAt: true, paymentStatus: true, paymentMethod: true, isTest: true, deleted: true, total: true,
+        items: { select: { id: true, productId: true, mode: true, price: true, product: { select: { name: true, vendorUserId: true, vendorLegacyId: true } } } } } });
+    const vids = [...new Set(orders.flatMap((o) => o.items.map((i) => i.product?.vendorUserId).filter(Boolean) as number[]))];
+    const vendors = await db.user.findMany({ where: { id: { in: vids } }, select: { id: true, type: true, legacyId: true } });
+    return json(req, { staging: process.env.STAGING === '1', vendors, orders });
+  }
   if (what === 'supplierNonLegacy') { // paid supplier lines that did not come from the legacy site (ids only)
     const rows: any[] = await db.$queryRawUnsafe(`SELECT o.id, o."isTest" AS t, p."vendorLegacyId" AS v FROM "OrderItem" i JOIN "Product" p ON p.id = i."productId" JOIN "Order" o ON o.id = i."orderId"
       WHERE p."vendorLegacyId" IS NOT NULL AND o."paymentStatus" = 'completed' AND o.deleted = false AND o.legacy = false`);
