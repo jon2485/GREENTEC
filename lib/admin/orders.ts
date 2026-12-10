@@ -220,7 +220,7 @@ export async function digitalSales(sp: Record<string, string>) {
   const paid: any = {}; if (sp.from) paid.gte = israelDay(sp.from); if (sp.to) paid.lte = israelDay(sp.to, true);
   const ex = new Set(String(sp.ex || '').split(',').map(Number).filter((n) => n > 0));
   const items = await db.orderItem.findMany({
-    where: { mode: { in: ['digital', 'both'] }, order: { paymentStatus: 'completed', deleted: false, isTest: false, ...(sp.from || sp.to ? { paidAt: paid } : {}) }, ...(+sp.sup || vendors.length ? { product: pWhere } : {}) },
+    where: { mode: { in: ['digital', 'both'] }, order: { paymentStatus: 'completed', deleted: false, ...(process.env.STAGING === '1' ? {} : { isTest: false }), ...(sp.from || sp.to ? { paidAt: paid } : {}) }, ...(+sp.sup || vendors.length ? { product: pWhere } : {}) },
     include: { order: { select: { id: true, orderNumber: true, paidAt: true } }, product: { select: { id: true, sku: true } } }, orderBy: { order: { paidAt: 'asc' } }, take: 20000,
   });
   return items.map((i) => ({ line: i.id, name: i.name, id: i.productId || 0, sku: i.product?.sku || i.sku, qty: i.quantity, price: Number(i.price), paidAt: i.order.paidAt, order: i.order.orderNumber || String(i.order.id), orderId: i.order.id, excluded: ex.has(i.id) }));
