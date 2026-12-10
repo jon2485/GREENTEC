@@ -19,7 +19,7 @@ steps with the owner; each step has a check. Rollback at any point: point DNS ba
 6. Ask the hosting company for an address of the old server that keeps working after the DNS move (for `LEGACY_IMAGE_ORIGIN`),
    or leave it empty once step 2 shows every image copied.
 
-## On the day (≈ 1 hour)
+## On the day (≈ 1.5 hours; the sync alone ≈ 30 min)
 1. **Final sync** in a browser logged in to the legacy admin: `window.__MT=…`, paste `tools/legacy-sync/gtsync.js`,
    `__gtsync.runLive({ dry: true })` → check counts → `__gtsync.runLive()`. Compare `what=summary` with the legacy totals
    (`__gtsync.legacyTotals`).

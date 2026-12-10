@@ -273,3 +273,16 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   "בחירת תמונה / שינוי / הסרה". Checkout offers: filtered first, then the first 3 that qualify.
 - Still different on purpose: "עריכה באתר" (legacy front-end editor), "מחק הכל", "התחברות" (login as user), GoogleShopping list
   (one feed), coupons start from zero (agreed), legacy "תוספת מחיר" = the 3 prices (agreed).
+
+## 20. Go-live readiness (2026-12-10) – runbook in docs/CUTOVER.md
+
+- Temporary diagnostics (delete with the migrate routes): `what=readiness` (flags only, never secret values), `what=filegaps&ids=`,
+  `what=imagecopy[&start=1]`, `what=legacyUserIds`, POST `kind: 'orderDiff'` (id/pay/status/total only).
+- Images: the copy job ran on staging (21,556 addresses, 17 failed = missing on the legacy server too); DB image addresses now
+  point to our own host (/uploads..., /uploads_thumbs...) served from the bucket. Any redeploy kills a running background job –
+  don't push while `imagecopy` is running; it is re-runnable.
+- Digital files: legacy "files" that are only a note ("יישלח במייל", 46) were copied as they are; a sale of one e-mails the shop.
+  A download sold without any file e-mails the shop too (`alertMissingFiles`, from `completeOrder`). Admin filter
+  "קובץ דיגיטלי: חסר – היה באתר הישן" lists what the owner still has to upload (143 on 2026-12-10, 9 of them ever bought).
+- Final sync: `__gtsync.runLive()` from any browser logged in to the legacy admin (no IndexedDB exports needed); latest 4,000
+  orders by default; stock reads ≈ 3,500 edit pages (≈ 25 min). Rehearsed 2026-12-10: 31 users + 71 orders + 12 stock changes, legacy = staging (max order 44420).
