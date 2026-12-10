@@ -1,4 +1,5 @@
 // Products, categories, sets, inventory – admin screens (A08–A19).
+import { sampleUrl } from '@/lib/mediaProxy';
 import { parseVariants, comboKey, type Variants, type VGroup, type VProp } from '@/lib/variants';
 import { db } from '@/lib/db';
 import { fromPrice } from '@/lib/format';
@@ -101,7 +102,7 @@ export async function productEdit(id: number) {
     <label class="btn btn-sm btn-primary mb-0">העלאת קובץ<input type="file" hidden ${accept} data-bucket-upload="${field}" data-product="${p.id}"></label>
     ${key ? `<a class="btn btn-sm btn-light" href="${AJ('products', 'file', p.id)}?f=${field}" target="_blank">הורדה לבדיקה</a><button type="button" class="btn btn-sm btn-light-danger" data-clear-file data-buyers="${field === 'digitalFile' ? buyers : 0}">הסרת הקובץ</button>` : ''}</div>
     <div class="progress mt-2 d-none" style="height:18px"><div class="progress-bar" style="width:0%">0%</div></div><div class="form-text">ההעלאה נעשית ישירות מהדפדפן לאחסון (Bucket). קבצים גדולים מועלים בחלקים. אחרי סיום ההעלאה יש ללחוץ "שמירה".</div></div>`;
-  const digital = fileBox('digitalFile', 'קובץ מלא (RAR/ZIP)', p.digitalFile) + (buyers ? `<div class="alert alert-warning py-2 small mb-3"><b>${buyers.toLocaleString('he-IL')} לקוחות</b> רכשו את המוצר ומורידים את הקובץ הזה מהאזור האישי. להפסקת מכירה דיגיטלית – מוחקים את המחיר בלשונית "מחיר", <b>לא את הקובץ</b>.</div>` : '') + '<input type="hidden" name="confirmRemoveFile" value="">' + fileBox('sampleFile', 'קובץ דוגמית', p.sampleFile.startsWith('http') ? '' : p.sampleFile, 'accept="audio/*"') +
+  const digital = fileBox('digitalFile', 'קובץ מלא (RAR/ZIP)', p.digitalFile) + (buyers ? `<div class="alert alert-warning py-2 small mb-3"><b>${buyers.toLocaleString('he-IL')} לקוחות</b> רכשו את המוצר ומורידים את הקובץ הזה מהאזור האישי. להפסקת מכירה דיגיטלית – מוחקים את המחיר בלשונית "מחיר", <b>לא את הקובץ</b>.</div>` : '') + '<input type="hidden" name="confirmRemoveFile" value="">' + fileBox('sampleFile', 'קובץ דוגמית', p.sampleFile.startsWith('http') ? '' : p.sampleFile, 'accept="audio/*"') + (sampleUrl(p.sampleFile) ? `<div class="mb-3"><div class="small text-muted mb-1">כך הדוגמית נשמעת באתר:</div><audio controls preload="none" src="${esc(sampleUrl(p.sampleFile))}" style="width:100%;max-width:420px"></audio></div>` : '') +
     (p.sampleFile.startsWith('http') ? `<div class="mb-3 small">דוגמית מהאתר הישן: <a href="${esc(p.sampleFile)}" target="_blank" dir="ltr">${esc(p.sampleFile)}</a><input type="hidden" name="sampleLegacy" value="${esc(p.sampleFile)}"></div>` : '') +
     fText('previewName', 'שם לדוגמית', p.previewName) + fBool('oneButton', 'כפתור אחד במקום שניים', p.oneButton) + fText('oneButtonTitle', 'כותרת הכפתור', p.oneButtonTitle) + fBool('onlyDigital', 'דיגיטלי בלבד', p.onlyDigital) +
     fPicker('refProducts', 'שימוש בקבצים של מוצרים אחרים (ref_product)', pickItems(refItems), 'הרוכש מקבל גם את הקבצים של המוצרים האלה, בלי להעלות אותם שוב.') +

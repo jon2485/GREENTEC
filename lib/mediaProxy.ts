@@ -18,12 +18,16 @@ export function legacyPathOf(parts: string[], root: 'uploads' | 'uploads_thumbs'
 export async function serveMedia(req: Request, key: string, legacyPath?: string): Promise<Response> {
   if (key.includes('..') || !storageReady()) return new Response('Not found', { status: 404 });
   try {
-    const o = await s3().send(new GetObjectCommand({ Bucket: BUCKET, Key: key, IfNoneMatch: req.headers.get('if-none-match') || undefined }));
-    const h: Record<string, string> = { 'Content-Type': o.ContentType || TYPES[key.split('.').pop()!.toLowerCase()] || 'application/octet-stream', 'Cache-Control': CACHE };
+    // byte ranges: audio players (Safari/iPhone in particular) only play and seek with 206 partial responses
+    const range = /^bytes=\d*-\d*$/.test(req.headers.get('range') || '') ? req.headers.get('range')! : undefined;
+    const o = await s3().send(new GetObjectCommand({ Bucket: BUCKET, Key: key, Range: range, IfNoneMatch: range ? undefined : req.headers.get('if-none-match') || undefined }));
+    const h: Record<string, string> = { 'Content-Type': o.ContentType || TYPES[key.split('.').pop()!.toLowerCase()] || 'application/octet-stream', 'Cache-Control': CACHE, 'Accept-Ranges': 'bytes' };
     if (o.ETag) h.ETag = o.ETag; if (o.ContentLength) h['Content-Length'] = String(o.ContentLength); if (o.LastModified) h['Last-Modified'] = o.LastModified.toUTCString();
-    return new Response(req.method === 'HEAD' ? null : (o.Body as any).transformToWebStream(), { status: 200, headers: h });
+    if (range && o.ContentRange) h['Content-Range'] = o.ContentRange;
+    return new Response(req.method === 'HEAD' ? null : (o.Body as any).transformToWebStream(), { status: range && o.ContentRange ? 206 : 200, headers: h });
   } catch (e: any) {
     const code = e?.$metadata?.httpStatusCode;
+    if (code === 416) return new Response(null, { status: 416, headers: { 'Accept-Ranges': 'bytes' } });
     if (code === 304) return new Response(null, { status: 304, headers: { 'Cache-Control': CACHE } });
     if (code && code !== 404 && e?.name !== 'NoSuchKey' && e?.name !== 'NotFound') return new Response('Temporarily unavailable', { status: 503, headers: { 'Retry-After': '60' } });
   }
@@ -40,4 +44,12 @@ export async function serveMedia(req: Request, key: string, legacyPath?: string)
     await s3().send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: body, ContentType: ct, CacheControl: CACHE })).catch(() => {});
     return new Response(req.method === 'HEAD' ? null : body, { status: 200, headers: { 'Content-Type': ct, 'Cache-Control': CACHE, 'Content-Length': String(body.length) } });
   } catch { return new Response('Not found', { status: 404 }); }
+}
+
+/** Public address of an album sample. Admin uploads are bucket keys products/{id}/sample/{name} → /media/sample/{id}/{name};
+ *  legacy samples are already URLs (/uploads/... or http). Only the sample folder is public – never the full album file. */
+export function sampleUrl(v: string) {
+  if (!v || /^(https?:)?\//.test(v)) return v;
+  const m = /^products\/(\d+)\/sample\/([^/]+)$/.exec(v);
+  return m ? `/media/sample/${m[1]}/${encodeURIComponent(m[2])}` : '';
 }

@@ -112,3 +112,16 @@ test.describe('עמוד מוצר', () => {
     }
   });
 });
+
+test('דוגמית שהועלתה מהניהול מושמעת מכתובת ציבורית (לא ממפתח האחסון)', async ({ page, request }) => {
+  const p = await db.product.findFirst({ where: { status: 1, urlPath: { not: '' } }, orderBy: { id: 'desc' } });
+  const before = p!.sampleFile;
+  await db.product.update({ where: { id: p!.id }, data: { sampleFile: `products/${p!.id}/sample/טעימה 1.mp3` } });
+  try {
+    await page.goto(productUrl(p!.urlPath));
+    const src = await page.locator('[data-gt-player] audio').getAttribute('src');
+    expect(src).toBe(`/media/sample/${p!.id}/${encodeURIComponent('טעימה 1.mp3')}`);
+    // only the sample folder is public: the full album file can never be reached this way
+    for (const bad of [`/media/sample/${p!.id}/..%2F..%2Falbum.rar`, `/media/sample/abc/x.mp3`, `/media/sample/${p!.id}/a/b.mp3`]) expect((await request.get(bad)).status()).toBe(404);
+  } finally { await db.product.update({ where: { id: p!.id }, data: { sampleFile: before } }); }
+});

@@ -1,3 +1,4 @@
+import { sampleUrl } from './mediaProxy';
 import { I } from './tpl';
 import { esc, shopCard, bundleCard, thumb, href } from './render';
 import { buyText, catPath, enc, money, oldPrice, priceOptions, sellableOptions } from './format';
@@ -93,7 +94,7 @@ export function productPage(o: { p: any; crumbs: Crumb[]; kicker: string; catNam
   return `<section class="shop-page pp"><div class="shop-hero"><div class="container"><span class="shop-kicker">${esc(o.kicker)}</span><p class="shop-title">${esc(o.catName)}</p>${crumbsHtml(o.crumbs)}</div></div>
 <div class="container pp-wrap"><div class="pp-top"><div class="pp-gallery"><div class="pp-main" id="ppMain">${p.id >= 8700 ? '<span class="shop-badge">חדש</span>' : ''}<img src="${esc(p.mainImage || '/t/assets/images/logo.png')}" alt="${esc(p.name)}" id="ppImg" fetchpriority="high" decoding="async"></div>
 ${p.images.length > 1 ? `<div class="qv-thumbs pp-thumbs">${p.images.map((im: any, i: number) => `<button type="button" class="${i ? '' : 'active'}" data-src="${esc(im.url)}" aria-label="תמונה ${i + 1}"><img src="${esc(thumb(im.url))}" alt="${esc(p.name)} – תמונה ${i + 1}" loading="lazy"></button>`).join('')}</div>` : ''}
-${p.sampleFile ? samplePlayer(p.sampleFile, p.name) : ''}</div>
+${sampleUrl(p.sampleFile) ? samplePlayer(sampleUrl(p.sampleFile), p.name) : ''}</div>
 <div class="pp-info"><h1 class="pp-title">${esc(p.name)}</h1>
 ${o.suppliers.length ? `<div class="pp-by">${o.suppliers.map((s) => `<a href="${s.url}">${esc(s.name)} <span>(${s.count} מוצרים)</span></a>`).join('')}</div>` : ''}
 <p class="pp-price">${(() => { const base = opts.filter((x) => x.key !== 'link'); const op = base.length ? oldPrice(p, Math.min(...base.map((x) => x.price))) : null; return `<del id="ppOld" data-old="${p.newPrice != null && p.price != null ? Number(p.price) : ''}"${op ? '' : ' hidden'}>${op ? money(op) : ''}</del> `; })()}<span id="ppPrice">${opts.length > 1 ? (() => { const v = opts.map((x) => x.price); const lo = Math.min(...v), hi = Math.max(...v); return lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`; })() : opts[0] ? money(opts[0].price) : ''}</span> <small id="ppPriceNote">${esc(opts.length === 1 && opts[0].key !== 'physical' ? opts[0].label : '')}</small></p>
