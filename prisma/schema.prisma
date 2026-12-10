@@ -535,6 +535,7 @@ model ArticleCategory {
 model Menu {
   id    Int        @id
   title String
+  active Boolean   @default(true) // "סטטוס" (legacy): an inactive menu is not shown on the site
   items MenuItem[]
 }
 

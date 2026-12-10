@@ -23,7 +23,7 @@ export const RESOURCES: Resource[] = [
     fields: [{ name: 'code', label: 'קוד קופון', type: 'text', required: true }, { name: 'kind', label: 'סוג', type: 'select', options: [['percent', 'אחוזים מהסל'], ['amount', 'סכום קבוע (₪)'], ['free_shipping', 'משלוח חינם']] }, { name: 'amount', label: 'ערך (אחוז או ₪)', type: 'money' }, { name: 'minTotal', label: 'מינימום סכום סל', type: 'money' }, { name: 'maxUses', label: 'מספר שימושים מרבי', type: 'int' }, { name: 'expiresAt', label: 'תאריך תפוגה', type: 'date' }, { name: 'active', label: 'פעיל', type: 'bool' }], creatable: true, deletable: true, defaults: { active: true } },
   { am: 'discounts', ac: 'manage', editAc: 'manage_discount', model: 'discount', title: 'ניהול הנחות', singular: 'הנחה', orderBy: { id: 'asc' },
     cols: [{ name: 'id', label: 'ID' }, { name: 'name', label: 'שם' }, { name: 'kind', label: 'סוג' }, { name: 'value', label: 'ערך' }, { name: 'active', label: 'סטטוס', fmt: yes }],
-    fields: [{ name: 'name', label: 'שם', type: 'text', required: true }, { name: 'kind', label: 'סוג', type: 'select', options: [['1+1', '1+1'], ['x_for_y', 'X מוצרים במחיר Y'], ['second_pct', 'השני ב־Y%'], ['amount', 'הנחה בשקלים'], ['percent', 'הנחה באחוזים'], ['free_shipping', 'משלוח חינם']] }, { name: 'value', label: 'ערך / תנאים', type: 'text', help: 'לדוגמה: 4;100 (4 מוצרים ב־100 ₪), 30 (אחוזים)' }, { name: 'image', label: 'תמונה (תג)', type: 'image' }, { name: 'active', label: 'פעיל', type: 'bool' }], creatable: true, deletable: true },
+    fields: [{ name: 'name', label: 'שם', type: 'text', required: true }, { name: 'kind', label: 'סוג', type: 'select', options: [['1+1', '1+1'], ['x_for_y', 'X מוצרים במחיר Y'], ['second_pct', 'השני ב־Y%'], ['amount', 'הנחה בשקלים'], ['percent', 'הנחה באחוזים'], ['free_shipping', 'משלוח חינם']] }, { name: 'value', label: 'מחיר / כמות', type: 'text', tab: 'התאמות', help: 'לדוגמה: 4;100 (כמות 4 במחיר 100 ₪), 30 (אחוזים)' }, { name: 'image', label: 'תמונה', type: 'image' }, { name: 'active', label: 'סטטוס', type: 'status' }], creatable: true, deletable: true },
   { am: 'campaigns', ac: 'manage', editAc: 'edit', model: 'campaign', title: 'ניהול קמפיינים', singular: 'קמפיין', orderBy: { id: 'asc' },
     cols: [{ name: 'id', label: 'ID' }, { name: 'name', label: 'שם' }, { name: 'code', label: 'קוד' }, { name: 'link', label: 'קישור' }],
     fields: [{ name: 'name', label: 'שם', type: 'text', required: true }, { name: 'code', label: 'קוד', type: 'text' }, { name: 'link', label: 'קישור', type: 'text' }], creatable: true, deletable: true },
@@ -123,9 +123,10 @@ export async function editScreen(r: Resource, id: number) {
     const order: string[] = ['כללי']; for (const f of r.fields) if (f.tab && !order.includes(f.tab)) order.push(f.tab);
     if (r.seo) order.splice(r.model === 'article' ? order.length : 1, 0, 'SEO'); // pages: כללי, SEO, …; articles: …, SEO last
     inner += tabs('res', order.map((t, i) => [`t${i}`, t, t === 'SEO' ? seoFields(row) : r.fields.filter((f) => (f.tab || 'כללי') === t).map((f) => renderField(f, row[f.name], folder, ctx)).join('')] as [string, string, string]));
+  } else if (r.seo) {
+    inner += tabs('res', [['t0', 'כללי', r.fields.map((f) => renderField(f, row[f.name], folder, ctx)).join('')], ['t1', 'SEO', seoFields(row)]]);
   } else {
     inner += r.fields.map((f) => renderField(f, row[f.name], folder, ctx)).join('');
-    if (r.seo) inner += `<h5 class="mt-4 mb-3 border-top pt-3">SEO</h5>` + seoFields(row);
   }
   const tools = btn(A(r.am, r.ac), 'חזרה לרשימה', 'btn-light') + (id && r.viewUrl && r.viewUrl(row) ? btn(r.viewUrl(row), 'צפייה באתר', 'btn-light') : '');
   return card(`${id ? 'עריכת' : 'הוספת'} ${r.singular}${id ? ` #${id}` : ''}`, form(AJ(r.am, 'save_' + r.model, id), inner), tools);

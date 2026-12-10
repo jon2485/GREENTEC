@@ -11,7 +11,8 @@ const LOGO_V = readFileSync(join(process.cwd(), 'components', 'logo-v.svg'), 'ut
 const escH = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 
 export default async function Header({ active = '/' }: { active?: string }) {
-  const items = await db.menuItem.findMany({ where: { menuId: 1, parentId: null }, orderBy: { sort: 'asc' } });
+  const menuOn = (await db.menu.findUnique({ where: { id: 1 }, select: { active: true } }))?.active !== false; // "סטטוס" of the menu
+  const items = menuOn ? await db.menuItem.findMany({ where: { menuId: 1, parentId: null }, orderBy: { sort: 'asc' } }) : [];
   // Sub items exactly as in the legacy main menu (menu 1 tree, same order and labels as greentec.co.il)
   const subs = await db.menuItem.findMany({ where: { menuId: 1, parentId: { in: items.map((i) => i.id) } }, orderBy: { sort: 'asc' } });
   const cart = await getCart();

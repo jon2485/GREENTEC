@@ -236,9 +236,9 @@ export async function categoryEdit(id: number | null) {
   if (!c) return card('עריכת קטגוריה', 'לא נמצא');
   const cats = await catOpts();
   // same tabs as the legacy "ניהול קטגוריה" screen: כללי · תמונות · SEO · הגדרות עיצוביות · פילטרים · שונות
-  const general = (!isNew ? '' : fText('id', 'מזהה (ID)', '', 'number', 'required')) + fText('name', 'שם המוצר *', c.name, 'text', 'required') + (id === 0 ? '' : fSelect('parentId', 'קטגוריית אב', c.parentId ?? '', [['', '— ראשי (ללא הורה) —'], ...cats.filter(([k]) => +k !== id)])) +
+  const general = (!isNew ? '' : fText('id', 'מזהה (ID)', '', 'number', 'required')) + fText('name', 'שם *', c.name, 'text', 'required') + (id === 0 ? '' : fSelect('parentId', 'קטגוריית אב', c.parentId ?? '', [['', '— ראשי (ללא הורה) —'], ...cats.filter(([k]) => +k !== id)])) +
     fArea('content', 'תיאור', c.content, 8, true) + fArea('shortContent', 'תיאור מקוצר', c.shortContent, 3) + fSelect('productsOrder', 'סדר מוצרים', c.productsOrder, ORDERS) +
-    `<div class="row"><div class="col-md-4">${fBool('showInMenu', 'הצג בתפריט', c.showInMenu)}${fBool('hideChildCats', 'הסתר מוצרים של קטגוריות משנה', c.hideChildCats)}${fBool('closed', 'נעול', c.closed)}</div><div class="col-md-4">${fBool('bundlesFirst', 'מארזים לפני מוצרים בודדים', c.bundlesFirst)}</div></div>` +
+    `<div class="row"><div class="col-md-4">${fBool('showInMenu', 'הצג בתפריט', c.showInMenu)}${fBool('hideChildCats', 'הסתר מוצרים של קטגוריות משניות', c.hideChildCats)}${fBool('closed', 'נעול', c.closed)}</div><div class="col-md-4">${fBool('bundlesFirst', 'מארזים לפני מוצרים בודדים', c.bundlesFirst)}</div></div>` +
     fText('url', 'קישור', c.url) + `<div class="row"><div class="col-md-4">${fText('profit', 'רווח', c.profit)}</div><div class="col-md-4">${fText('oldId', 'cat old id', c.oldId)}</div><div class="col-md-4">${fText('sort', 'סדר', c.sort ?? 0, 'number')}</div></div>`;
   const inner = tabs('cat', [
     ['general', 'כללי', general],
