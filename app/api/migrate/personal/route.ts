@@ -17,6 +17,11 @@ export async function POST(req: Request) {
   if (!tokenOk(tokenFrom(req, body))) return json(req, { error: 'unauthorized' }, 401);
   const kind = String(body?.kind || ''); const recs = body?.records; const dry = !!body?.dry;
   if (!Array.isArray(recs) || recs.length > 1000) return json(req, { error: 'bad batch' }, 400);
+  if (kind === 'orderDiff') { // live legacy list reduced to id/pay/status/total → ids to re-read (no personal data in or out)
+    const { orderDiff } = await import('@/lib/legacyPersonal');
+    const out = await orderDiff(recs); const why: Record<string, number> = {}; for (const o of out) why[o.why] = (why[o.why] || 0) + 1;
+    return json(req, { checked: recs.length, ids: out.map((o) => o.id), why });
+  }
   if (kind === 'stock') { // live legacy stock: [{ id, q }] (q '' = unlimited); dry = report only
     const ids = recs.map((r: any) => +r.id).filter(Boolean);
     const cur = new Map((await db.product.findMany({ where: { id: { in: ids } }, select: { id: true, quantity: true } })).map((p) => [p.id, p.quantity]));
@@ -110,8 +115,8 @@ export async function GET(req: Request) {
     const rows = await db.order.findMany({ where: { legacy: true, id: { gte: from, lte: to } }, select: { id: true, paymentStatus: true, userStatusId: true, total: true }, orderBy: { id: 'asc' } });
     return json(req, { rows: rows.map((r) => [r.id, r.paymentStatus, r.userStatusId, Number(r.total)]) });
   }
-  if (what === 'productIds') { // ids of all products (not trashed) – for the live legacy stock sync
-    return json(req, { ids: (await db.product.findMany({ where: { status: { gte: 0 } }, select: { id: true }, orderBy: { id: 'asc' } })).map((p) => p.id) });
+  if (what === 'productIds') { // ids of all products (not trashed) – for the live legacy stock sync (tracked=1: only products with a stock count)
+    return json(req, { ids: (await db.product.findMany({ where: { status: { gte: 0 }, ...(u.searchParams.get('tracked') ? { quantity: { not: null } } : {}) }, select: { id: true }, orderBy: { id: 'asc' } })).map((p) => p.id) });
   }
   if (what === 'adminscreen') { // temporary admin-parity check: the new admin's HTML for am/ac/id (compared in the owner's browser; labels only)
     const sp = Object.fromEntries(new URL(req.url).searchParams.entries()); const { screen } = await import('@/lib/admin/screen');
@@ -120,6 +125,11 @@ export async function GET(req: Request) {
     if (sp.lu === '1' && id) id = (await db.user.findFirst({ where: { legacyId: id }, select: { id: true } }))?.id || 0;
     try { return cors(req, new NextResponse(await screen(sp.am || '', sp.ac || '', id, sp, admin), { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }
     catch (e) { return cors(req, new NextResponse('ERR ' + String((e as Error).message || e).slice(0, 200), { status: 500 })); }
+  }
+  if (what === 'legacyUserIds') { // legacy ids already here + legacy ids of supplier users (ids only)
+    const us = await db.user.findMany({ where: { legacyId: { not: null } }, select: { legacyId: true, type: true } });
+    const al = await db.legacyUserAlias.findMany({ select: { legacyId: true } }).catch(() => [] as any[]);
+    return json(req, { ids: [...us.map((x) => x.legacyId), ...(al as any[]).map((x) => x.legacyId)], suppliers: us.filter((x) => [50, 80].includes(x.type)).map((x) => x.legacyId) });
   }
   if (what === 'readiness') { // go-live checklist: flags only, never a secret value
     const has = (...k: string[]) => k.every((x) => !!process.env[x]);

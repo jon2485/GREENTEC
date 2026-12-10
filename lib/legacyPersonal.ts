@@ -392,3 +392,23 @@ export async function importOrdersGone(recs: any[], dry = false) {
   if (del.length) { await db.downloadGrant.updateMany({ where: { orderId: { in: del } }, data: { orderId: null } }); r.updated = (await db.order.deleteMany({ where: { id: { in: del } } })).count; }
   return { report: r, preview: [] };
 }
+
+// ---------------- final sync from any browser (no exports needed) ----------------
+/** Live legacy order list rows, reduced to {id, pay, st, total} (no personal data) → ids that are new here or changed there. */
+export async function orderDiff(recs: { id: number; pay: string; st: string; total: string }[]) {
+  const ids = recs.map((r) => +r.id).filter(Boolean);
+  const nrm = (x: string) => strip(x).replace(/[!?.,:״"'׳\-–\s]+/g, '');
+  const statuses = new Map((await db.orderStatus.findMany({ select: { id: true, title: true } })).map((s) => [s.id, nrm(s.title)]));
+  const have = new Map<number, { id: number; paymentStatus: string; userStatusId: number | null; total: any; deleted: boolean }>();
+  for (let i = 0; i < ids.length; i += 5000) for (const o of await db.order.findMany({ where: { id: { in: ids.slice(i, i + 5000) } }, select: { id: true, paymentStatus: true, userStatusId: true, total: true, deleted: true, legacy: true } })) if (o.legacy) have.set(o.id, o);
+  const out: { id: number; why: string }[] = [];
+  for (const r of recs) {
+    const o = have.get(+r.id); if (!o) { out.push({ id: +r.id, why: 'new' }); continue; }
+    const pay = PAY.find(([re]) => re.test(strip(r.pay)))?.[1] ?? 'pending';
+    if (pay !== o.paymentStatus) { out.push({ id: o.id, why: 'pay' }); continue; }
+    const t = num(r.total); if (t !== null && Math.abs(t - Number(o.total)) > 0.009) { out.push({ id: o.id, why: 'total' }); continue; }
+    const st = nrm(r.st); const mine = o.userStatusId ? statuses.get(o.userStatusId) || '' : '';
+    if (st && mine !== st && !(st.length > 3 && (mine.startsWith(st) || st.startsWith(mine)) && mine)) out.push({ id: o.id, why: 'status' });
+  }
+  return out;
+}

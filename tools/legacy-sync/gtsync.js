@@ -191,6 +191,49 @@
     for (let i = 0; i < recs.length; i += 1000) { const j = await push('lineModes', recs.slice(i, i + 1000), dry); for (const [k, v] of Object.entries((j.preview || [])[0] || {})) conf[k] = (conf[k] || 0) + v; S.progress.lineModes.done = Math.min(recs.length, i + 1000); }
     return { rows: rows.length, mapped: recs.length, digital: recs.filter((x) => x.d).length, conf };
   };
+  // ---------- final sync from ANY browser logged in to the legacy admin (no IndexedDB exports needed) ----------
+  // __gtsync.runLive() → new users, new/changed orders, "שולם לספק" ticks, stock of products that count stock.
+  // Only ids / statuses / totals are sent to find what changed; the records themselves go straight to the import (as run()).
+  const getJ = async (q) => { const r = await fetch(ST + '/api/migrate/personal?' + q, { headers: { 'x-migration-token': window.__MT } }); if (!r.ok) throw new Error(q + ' HTTP ' + r.status); return r.json(); };
+  S.runLive = async (opt = {}) => {
+    S.counts = {}; S.progress = {}; S.reports = {}; S.errors = [];
+    try {
+      S.stage = 'live: users';
+      const known = await getJ('what=legacyUserIds'); const have = new Set(known.ids);
+      const liveUsers = await dt('/user/admin_users_list'); const liveRow = new Map(liveUsers.map((r) => [+strip(r[0]), r]));
+      const fresh = [...liveRow.keys()].filter((id) => !have.has(id));
+      S.counts.liveUsers = liveUsers.length; S.counts.usersNew = fresh.length; S.progress.usersNew = { done: 0, total: fresh.length };
+      for (let i = 0; i < fresh.length; i += 100) {
+        const recs = []; for (const id of fresh.slice(i, i + 100)) { const c = await userCard(id); recs.push({ id, card: { f: c.f, credits: [] }, list: liveRow.get(id) }); S.progress.usersNew.done++; }
+        if (!opt.dry) await push('users', recs);
+      }
+      S.stage = 'live: orders';
+      const live = (await dt('/orders/admin_orders_list')).map(liveOrderRow); const byId = new Map(live.map((o) => [o.id, o]));
+      const todo = []; S.counts.why = {};
+      for (let i = 0; i < live.length; i += 5000) {
+        const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'orderDiff', records: live.slice(i, i + 5000).map((o) => ({ id: o.id, pay: o.paymentStatus, st: o.orderStatus, total: o.total })) }) }).then((x) => x.json());
+        todo.push(...(r.ids || [])); for (const [k, v] of Object.entries(r.why || {})) S.counts.why[k] = (S.counts.why[k] || 0) + v;
+      }
+      S.counts.liveOrders = live.length; S.counts.ordersNewOrChanged = todo.length; S.progress.orders = { done: 0, total: todo.length };
+      for (let i = 0; i < todo.length; i += 50) {
+        const batch = []; for (const id of todo.slice(i, i + 50)) { batch.push({ list: byId.get(id), view: await orderView(id) }); S.progress.orders.done++; }
+        if (!opt.dry) await push('orders', batch);
+      }
+      S.legacyTotals = {};
+      for (const o of live) { const t = (S.legacyTotals[o.paymentStatus] = S.legacyTotals[o.paymentStatus] || { n: 0, sum: 0 }); t.n++; t.sum += Number(String(o.total).replace(/[^\d.\-]/g, '')) || 0; }
+      if (!opt.skipSuppliers) {
+        S.stage = 'live: supplier ticks'; const sup = known.suppliers || []; S.progress.suppliers = { done: 0, total: sup.length }; S.counts.supplierPaidRows = 0;
+        for (const id of sup) { const c = await userCard(id, true); const rows = (c.supplier || []); S.counts.supplierPaidRows += rows.filter((x) => x.paid).length; for (let i = 0; i < rows.length; i += 1000) if (!opt.dry) await push('supplierPaid', rows.slice(i, i + 1000)); S.progress.suppliers.done++; }
+      }
+      if (!opt.skipStock) {
+        S.stage = 'live: stock'; const ids = (await getJ('what=productIds&tracked=1')).ids || []; const recs = []; S.progress.stock = { done: 0, total: ids.length };
+        for (const id of ids) { const d = await page('/admin?am=products&ac=edit&id=' + id); const e = d.querySelector('[name="product[quantity]"]'); if (e) recs.push({ id, q: e.getAttribute('value') ?? '' }); S.progress.stock.done++; }
+        const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'stock', records: recs, dry: !!opt.dry }) }).then((x) => x.json());
+        S.counts.stock = { checked: r.checked, changed: r.changed };
+      }
+      S.stage = 'done';
+    } catch (e) { S.stage = 'error: ' + String(e.message).slice(0, 120); }
+  };
   S.status = () => ({ at: String(S.at || '').replace(/\d+/g, 'N'), stage: S.stage, progress: S.progress, counts: S.counts, errors: S.errors.slice(-8), reports: S.reports, legacyTotals: S.legacyTotals });
   return 'gtsync ready';
 })();
