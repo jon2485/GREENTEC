@@ -116,7 +116,9 @@ export async function GET(req: Request) {
   if (what === 'adminscreen') { // temporary admin-parity check: the new admin's HTML for am/ac/id (compared in the owner's browser; labels only)
     const sp = Object.fromEntries(new URL(req.url).searchParams.entries()); const { screen } = await import('@/lib/admin/screen');
     const admin = await db.user.findFirst({ where: { type: { in: [69, 70, 99] } }, orderBy: { id: 'asc' } });
-    try { return cors(req, new NextResponse(await screen(sp.am || '', sp.ac || '', +sp.id || 0, sp, admin), { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }
+    let id = +sp.id || 0; // lu=1: the id is a legacy user id (users got new ids on import)
+    if (sp.lu === '1' && id) id = (await db.user.findFirst({ where: { legacyId: id }, select: { id: true } }))?.id || 0;
+    try { return cors(req, new NextResponse(await screen(sp.am || '', sp.ac || '', id, sp, admin), { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }
     catch (e) { return cors(req, new NextResponse('ERR ' + String((e as Error).message || e).slice(0, 200), { status: 500 })); }
   }
   if (what === 'vendorcheck') { // new-site orders of the last days: why a sale does / does not reach the supplier (no personal data)
