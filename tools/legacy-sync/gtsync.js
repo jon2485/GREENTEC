@@ -235,14 +235,17 @@
       }
       if (!opt.skipStock) {
         S.stage = 'live: stock'; const ids = (await getJ('what=productIds&tracked=1')).ids || []; const recs = []; S.progress.stock = { done: 0, total: ids.length };
-        let k = 0; const one = async () => { while (k < ids.length) { const id = ids[k++]; const d = await page('/admin?am=products&ac=edit&id=' + id); const e = d.querySelector('[name="product[quantity]"]'); if (e) recs.push({ id, q: e.getAttribute('value') ?? '' }); S.progress.stock.done++; } };
-        await Promise.all(Array.from({ length: opt.stockWorkers || 4 }, one)); // ≈ 3,500 edit pages – 4 at a time
-        S.counts.stock = { checked: 0, changed: 0 };
-        for (let i = 0; i < recs.length; i += 1000) { // the import takes at most 1000 records a call
-          const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'stock', records: recs.slice(i, i + 1000), dry: !!opt.dry }) }).then((x) => x.json());
+        // one page that the legacy server fails to answer must not lose the rest: 4 tries per page, then skip it (listed in
+        // counts.stockFailed); results are saved every 300 pages, so a stop half-way keeps what was read
+        S.counts.stock = { checked: 0, changed: 0 }; S.counts.stockFailed = []; let buf = []; let k = 0;
+        const save = async () => { if (!buf.length || opt.dry) { buf = []; return; } const recs = buf; buf = [];
+          const r = await fetch(ST + '/api/migrate/personal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-migration-token': window.__MT }, body: JSON.stringify({ kind: 'stock', records: recs }) }).then((x) => x.json()).catch((e) => ({ error: String(e.message) }));
           if (typeof r.checked !== 'number') throw new Error('stock: ' + JSON.stringify(r).slice(0, 80));
-          S.counts.stock.checked += r.checked; S.counts.stock.changed += r.changed;
-        }
+          S.counts.stock.checked += r.checked; S.counts.stock.changed += r.changed; };
+        const read = async (id) => { for (let t = 0; t < 4; t++) { try { const d = await page('/admin?am=products&ac=edit&id=' + id); const e = d.querySelector('[name="product[quantity]"]'); return e ? (e.getAttribute('value') ?? '') : null; } catch { await new Promise((r) => setTimeout(r, 3000 * (t + 1))); } } return undefined; };
+        const one = async () => { while (k < ids.length) { const id = ids[k++]; const q = await read(id); if (q === undefined) S.counts.stockFailed.push(id); else if (q !== null) buf.push({ id, q }); S.progress.stock.done++; if (buf.length >= 300) await save(); } };
+        await Promise.all(Array.from({ length: opt.stockWorkers || 3 }, one)); // ≈ 3,500 edit pages
+        await save();
       }
       S.stage = 'done';
     } catch (e) { S.stage = 'error: ' + String(e.message).slice(0, 120); }
