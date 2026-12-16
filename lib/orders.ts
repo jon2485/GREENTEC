@@ -10,6 +10,12 @@ export async function completeOrder(orderId: number, reference = '', payCard = '
   if (o.couponCode) await db.coupon.update({ where: { code: o.couponCode }, data: { used: { increment: 1 } } }).catch(() => {});
   await grantForOrder(o.id);
   for (const i of o.items) if (i.productId && i.mode !== 'digital' && i.mode !== 'link') await db.$executeRaw`UPDATE "Product" SET "quantity" = GREATEST("quantity" - ${i.quantity}, 0) WHERE "id" = ${i.productId} AND "quantity" IS NOT NULL`;
+  // a download-only order is done once paid (as on the legacy site: "הרכישה הדיגיטלית הושלמה!"); shipped orders keep their status
+  const items = await db.orderItem.findMany({ where: { orderId: o.id }, select: { mode: true, product: { select: { onlyDigital: true } } } });
+  if (items.length && items.every((i) => i.mode === 'digital' || (!!i.product?.onlyDigital && i.mode !== 'both' && i.mode !== 'link' && i.mode !== 'checkout'))) {
+    const st = await db.orderStatus.findFirst({ where: { title: { contains: 'הרכישה הדיגיטלית הושלמה' } }, select: { id: true } });
+    if (st && st.id !== o.userStatusId) { await db.order.update({ where: { id: o.id }, data: { userStatusId: st.id } }); o.userStatusId = st.id; }
+  }
   await mailOrderConfirmation(o.id); // first payment only (never on a repeated callback)
   await (await import('./orderMail')).alertMissingFiles(o.id); // a download sold before its file was uploaded → tell the team
   if (!o.isTest) await (await import('./greenInvoice')).issueInvoice(o.id).catch(() => null); // חשבונית מס / קבלה (off unless GREENINVOICE_MODE is set)

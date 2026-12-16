@@ -129,3 +129,15 @@ test.describe('אמצעי תשלום', () => {
     clean(watch, 'payment methods');
   });
 });
+
+test('הזמנה של הורדה בלבד מקבלת סטטוס "הרכישה הדיגיטלית הושלמה!" אחרי התשלום', async () => {
+  const { completeOrder } = await import('../../lib/orders');
+  const p = await db.product.findFirst({ where: { status: 1, digitalPrice: { not: null } }, select: { id: true, name: true } });
+  const u = await db.user.findFirst({ select: { id: true } });
+  const o = await db.order.create({ data: { userId: u!.id, total: 1, paymentStatus: 'pending', userStatusId: 1, isTest: true, items: { create: [{ productId: p!.id, name: p!.name, price: 1, quantity: 1, mode: 'digital' }] } } as any });
+  await completeOrder(o.id, 'e2e');
+  const row = await db.order.findUnique({ where: { id: o.id }, select: { userStatusId: true } });
+  const t = await db.orderStatus.findUnique({ where: { id: row!.userStatusId! }, select: { title: true } });
+  expect(t?.title).toContain('הרכישה הדיגיטלית הושלמה');
+  await db.downloadGrant.deleteMany({ where: { orderId: o.id } }); await db.orderItem.deleteMany({ where: { orderId: o.id } }); await db.order.delete({ where: { id: o.id } });
+});
