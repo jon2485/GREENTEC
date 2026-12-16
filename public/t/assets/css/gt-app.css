@@ -526,3 +526,12 @@ a.gt-ann-item::after { content: "‹"; color: #cadb2d; font-weight: 700; margin-
 .gt-btn-paypal:hover{background:#f2ba36}
 .gt-btn-paypal svg{width:34px;height:auto}
 .gt-offer{border:1.5px dashed #b7c71f;background:#fafcef;border-radius:12px;padding:12px 14px;display:grid;gap:10px}
+
+/* What customers type (and see back: e-mails, addresses, codes) must show upper and lower case.
+   The template's display font (TelAviv-Brutalist) has Latin capitals only, so form fields use Heebo. */
+input, textarea, select, button.form-control, .form-control, .form-select,
+input::placeholder, textarea::placeholder,
+a[href^="mailto:"], .gt-user-text {
+  font-family: "Heebo", -apple-system, "Segoe UI", Arial, sans-serif !important;
+  text-transform: none;
+}
