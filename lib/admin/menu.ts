@@ -2,7 +2,7 @@
 // icon = Simple Line Icons name (public/admin-assets/sli)
 export type MenuItem = { am: string; ac: string; title: string; id: string };
 export const MENU: { group: string; icon: string; href?: string; items: MenuItem[] }[] = [
-  // Same order, group names and item names as the legacy sidebar (greentec.co.il/admin). Items marked "+" are the agreed additions.
+  // Same order, group names, item names and icons as the legacy sidebar (greentec.co.il/admin; legacy FontAwesome icons → closest Simple Line Icon). Items marked "+" are the agreed additions.
   { group: 'ניהול ראשי', icon: 'home', href: '/admin', items: [] },
   { group: 'דו"חות', icon: 'chart', items: [
     { id: 'A41', am: 'reports', ac: 'google_searches', title: 'חיפושים בגוגל' },
@@ -22,7 +22,7 @@ export const MENU: { group: string; icon: string; href?: string; items: MenuItem
     { id: 'A26', am: 'googleAnalytics', ac: 'events', title: 'google analytics events' },
     { id: 'M01', am: 'configs', ac: 'legacy_import', title: 'ייבוא נתונים מהמערכת הישנה' }, // +
   ] },
-  { group: 'עמודים', icon: 'doc', items: [
+  { group: 'עמודים', icon: 'docs', items: [
     { id: 'A28', am: 'pages', ac: 'homepage', title: 'ניהול עמוד הבית' },
     { id: 'D01', am: 'design', ac: 'homepage', title: 'עיצוב דף הבית' }, // + (slider, sections, menus)
     { id: 'A27', am: 'pages', ac: 'manage', title: 'ניהול עמודים' },
@@ -36,12 +36,12 @@ export const MENU: { group: string; icon: string; href?: string; items: MenuItem
   { group: 'תפריטים', icon: 'menu', items: [
     { id: 'A31', am: 'menus', ac: 'manage', title: 'ניהול תפריטים' },
   ] },
-  { group: 'מאמרים', icon: 'note', items: [
+  { group: 'מאמרים', icon: 'doc', items: [
     { id: 'A29', am: 'articles', ac: 'manage', title: 'ניהול מאמרים' },
     { id: 'A29b', am: 'articles', ac: 'create', title: 'הוספת מאמר' },
     { id: 'A30', am: 'articles', ac: 'manage_categories', title: 'קטגוריות מאמרים' },
   ] },
-  { group: 'מוצרים', icon: 'bag', items: [
+  { group: 'מוצרים', icon: 'layers', items: [
     { id: 'A08', am: 'products', ac: 'manage', title: 'ניהול מוצרים' },
     { id: 'A10', am: 'products', ac: 'manage_cat', title: 'ניהול קטגוריות מוצרים' },
     { id: 'A12', am: 'products', ac: 'inventory', title: 'מלאי' },
@@ -62,35 +62,35 @@ export const MENU: { group: string; icon: string; href?: string; items: MenuItem
     { id: 'A39', am: 'admin', ac: 'createUser', title: 'הוספת משתמש' },
     { id: 'A07', am: 'orders', ac: 'user_order_fields', title: 'שדות הזמנה' },
   ] },
-  { group: 'תוויות', icon: 'tag', items: [
+  { group: 'תוויות', icon: 'pin', items: [
     { id: 'A20', am: 'labels', ac: 'manage', title: 'ניהול תוויות' },
     { id: 'A20b', am: 'labels', ac: 'create', title: 'הוספת תווית' },
   ] },
-  { group: 'הזמנות', icon: 'basket-loaded', items: [
+  { group: 'הזמנות', icon: 'basket', items: [
     { id: 'A01', am: 'orders', ac: 'manage', title: 'ניהול הזמנות' },
     { id: 'A06', am: 'orders', ac: 'manage_memos_templates', title: 'ניהול עיצובי הערות' },
     { id: 'A05', am: 'orders', ac: 'user_order_status', title: 'סטטוס הזמנה' },
     { id: 'A03', am: 'orders', ac: 'abandoned_carts', title: 'עגלות נטושות' },
     { id: 'A04', am: 'orders', ac: 'deleted_list', title: 'הזמנות שנמחקו' },
   ] },
-  { group: 'משלוחים', icon: 'plane', items: [
+  { group: 'משלוחים', icon: 'anchor', items: [
     { id: 'A35', am: 'shipping', ac: 'manage', title: 'ניהול משלוחים' },
     { id: 'A36', am: 'shipping', ac: 'countries_list', title: 'רשימת ארצות' },
   ] },
-  { group: 'קופונים', icon: 'present', items: [
+  { group: 'קופונים', icon: 'badge', items: [
     { id: 'A21', am: 'coupons', ac: 'manage', title: 'ניהול קופונים' },
   ] },
-  { group: 'הנחות', icon: 'wallet', items: [
+  { group: 'הנחות', icon: 'star', items: [
     { id: 'A22', am: 'discounts', ac: 'manage', title: 'ניהול הנחות' },
     { id: 'A23', am: 'discounts', ac: 'manage_general', title: 'הנחות כלליות' },
   ] },
-  { group: 'שאלות ותשובות', icon: 'question', items: [
+  { group: 'שאלות ותשובות', icon: 'menu', items: [
     { id: 'A34', am: 'faq', ac: 'manage', title: 'ניהול שאלות ותשובות' },
   ] },
-  { group: 'קוביות תוכן', icon: 'grid', items: [
+  { group: 'קוביות תוכן', icon: 'note', items: [
     { id: 'A33', am: 'blocks', ac: 'manage', title: 'ניהול קוביות תוכן' },
   ] },
-  { group: 'קמפיינים', icon: 'rocket', items: [
+  { group: 'קמפיינים', icon: 'target', items: [
     { id: 'A24', am: 'campaigns', ac: 'manage', title: 'ניהול קמפיינים' },
     { id: 'A25', am: 'GoogleShopping', ac: 'manage', title: 'google shopping' },
   ] },

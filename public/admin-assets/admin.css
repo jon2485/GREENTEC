@@ -297,7 +297,7 @@ tr.dragging { opacity: .4; }
   .adm-tile-i { top: 14px; left: 14px; font-size: 22px; }
   .adm-tile-n { font-size: 21px; padding-left: 28px; }
   .adm-tile-l { font-size: 12px; margin: 4px 0 10px; }
-  .adm-savebar { position: sticky; bottom: calc(var(--bottom-h) + var(--safe-b)); z-index: 6; background: #fff; margin: 12px -14px -16px; padding: 10px 14px; box-shadow: 0 -4px 10px rgba(0,0,0,.06); }
+  .adm-savebar { position: sticky; bottom: calc(var(--bottom-h) + var(--safe-b)); z-index: 6; background: #fff; margin: 12px 0 0; padding: 10px 0; box-shadow: 0 -4px 10px rgba(0,0,0,.06); }
   form[action*="/products/save/"] .adm-savebar { bottom: calc(var(--bottom-h) + var(--safe-b)); background: #fff; }
   .adm-savebar .btn { flex: 1 1 auto; }
   .adm-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -344,3 +344,27 @@ tr.dragging { opacity: .4; }
 .adm-picker-item:hover { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(34,186,160,.25); }
 .adm-picker-item img { width: 100%; height: 90px; object-fit: contain; background: var(--soft); }
 .adm-picker-item span { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- sidebar = the legacy UPME admin (Metronic admin_1), measured 2026-12-17 on greentec.co.il/admin ----------
+   sidebar #364150, header #2b3643, item 14px/300 white, icon #6b788b 16px, hover/open #2c3542, current group #36c6d3,
+   sub-items 14px/500 #b4bcc8 (padding 6px 43px), current sub-item #3e4b5c, arrow #606c7d. */
+:root { --side-w: 235px; }
+.adm-side { background: #364150; font-family: 'Open Sans', Arial, sans-serif; }
+.adm-brand { background: #2b3643; border-bottom: 0; }
+.adm-nav { padding-top: 12px; scrollbar-color: #4b5a6e transparent; }
+.adm-nav-head { color: #fff !important; font-weight: 300; border-top: 1px solid transparent; }
+@media (min-width: 992px) { .adm-nav-head { font-size: 14px; line-height: 20px; padding: 10px 15px; gap: 6px; } .adm-nav-group ul a { font-size: 14px; line-height: 20px; padding: 6px 43px 6px 15px; } }
+.adm-nav-head > i:first-child { color: #6b788b; font-size: 16px; width: 20px; flex-basis: 20px; }
+.adm-nav-head .adm-arrow { color: #606c7d; opacity: 1; font-size: 12px; }
+.adm-nav-head:hover, .adm-nav-group.open > .adm-nav-head { background: #2c3542; color: #fff !important; }
+.adm-nav-head.active, .adm-nav-group.current > .adm-nav-head { background: #36c6d3 !important; color: #fff !important; box-shadow: none; }
+.adm-nav-head.active > i, .adm-nav-group.current > .adm-nav-head > i { color: #fff !important; }
+.adm-nav-group ul { background: transparent; padding: 0; margin: 8px 0; }
+.adm-nav-group ul a { color: #b4bcc8 !important; font-weight: 500; }
+.adm-nav-group ul a:hover, .adm-nav-group ul a.active { background: #3e4b5c; color: #b4bcc8 !important; font-weight: 500; }
+.adm-nav-group ul a.active::before { display: none; }
+.adm-navsearch input { background: #2c3542; border-color: #4b5a6e; }
+.adm-navsearch input:focus { border-color: #36c6d3; }
+.adm-nav mark { background: rgba(54,198,211,.35); }
+@media (min-width: 992px) { .adm-profile { display: none; } }
+@media (min-width: 992px) { .adm-shell.small .adm-nav-group ul { background: #364150; } }

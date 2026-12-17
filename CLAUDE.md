@@ -291,3 +291,9 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   and resets the sequence). A product added on the legacy site after the copy: create it in the new admin, then renumber it to its
   legacy id (`{from: <new id>, to: <legacy id>}`); `runLive` lists such products (`counts.legacyProductsMissingHere`).
   Categories checked live 2026-12-10: 3,899/3,899 shared products in exactly the legacy categories.
+
+## 21. Admin sidebar = the legacy look (2026-12-17, owner: "closer to the original")
+- Measured on greentec.co.il/admin (Metronic admin_1): sidebar #364150 (235px), brand block #2b3643, items 14px/300 white with
+  #6b788b icons, hover/open #2c3542, current group #36c6d3, sub-items 14px/500 #b4bcc8 (padding 6px 43px), current sub-item #3e4b5c.
+  Group icons = the legacy ones (FontAwesome → closest Simple Line Icon). CSS block at the end of `admin.css`; sizes are desktop
+  only (≥992px keeps 44px touch targets on phones). The sidebar profile block is hidden on desktop (legacy had none).
