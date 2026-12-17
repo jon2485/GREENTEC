@@ -39,6 +39,13 @@ export async function POST(req: Request) {
     }
     return json(req, { products: out });
   }
+  if (kind === 'setting') { // owner-requested setting change (allow-listed keys only)
+    const out: any[] = [];
+    for (const r of recs) { const key = String(r.key || ''); if (!['orders_email'].includes(key)) { out.push({ key, error: 'not allowed' }); continue; }
+      const value = String(r.value ?? '').trim(); if (value && !/^[^\s@,]+@[^\s@,]+\.[a-z]{2,}$/i.test(value)) { out.push({ key, error: 'bad e-mail' }); continue; }
+      await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } }); out.push({ key, ok: true }); }
+    return json(req, { settings: out });
+  }
   if (kind === 'productPrices') { // owner-requested price fix on a product made on the new site (ids ≥ 20000 only): the 3 prices + onlyDigital + description / meta description
     const out: any[] = []; const num = (v: any) => (v === null || v === '' ? null : Number.isFinite(+v) && +v >= 0 ? +v : undefined);
     for (const r of recs) {
