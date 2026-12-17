@@ -52,8 +52,8 @@ export async function POST(req: Request) {
       const id = +r.id; if (!(id >= 20000)) { out.push({ id, error: 'only new-site products' }); continue; }
       const data: any = {}; for (const k of ['digitalPrice', 'physicalPrice', 'bothPrice']) if (k in r) { const v = num(r[k]); if (v === undefined) { out.push({ id, error: 'bad ' + k }); continue; } data[k] = v; }
       if ('onlyDigital' in r) data.onlyDigital = !!r.onlyDigital;
-      for (const k of ['content', 'metaDescription']) if (typeof r[k] === 'string') data[k] = r[k];
-      const u = await db.product.update({ where: { id }, data, select: { id: true, digitalPrice: true, physicalPrice: true, bothPrice: true, onlyDigital: true, metaDescription: true } }).catch((e: any) => ({ id, error: String(e.message).slice(0, 80) }));
+      for (const k of ['content', 'metaDescription', 'metaTitle']) if (typeof r[k] === 'string') data[k] = r[k];
+      const u = await db.product.update({ where: { id }, data, select: { id: true, digitalPrice: true, physicalPrice: true, bothPrice: true, onlyDigital: true, metaDescription: true, metaTitle: true } }).catch((e: any) => ({ id, error: String(e.message).slice(0, 80) }));
       out.push(u);
     }
     return json(req, { products: out });
