@@ -548,3 +548,9 @@ a[href^="mailto:"], .gt-user-text {
   text-transform: none;
 }
 .pp-info .pp-desc.pp-descfull { margin: 4px 0 18px; } .pp-info .pp-desc.pp-descfull > :last-child { margin-bottom: 0; }
+/* small WhatsApp button (bottom left; the tawk.to chat sits bottom right) */
+.gt-wa { position: fixed; left: 18px; bottom: 18px; z-index: 1000; width: 52px; height: 52px; border-radius: 50%; background: #25d366; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.22); transition: transform .2s ease, box-shadow .2s ease; }
+.gt-wa:hover { transform: scale(1.07); box-shadow: 0 8px 22px rgba(0,0,0,.28); }
+body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom)); }
+@media (width < 576px) { .gt-wa { width: 48px; height: 48px; left: 14px; bottom: 14px; } }
+@media print { .gt-wa { display: none; } }
