@@ -1,7 +1,7 @@
 import { publicOrigin } from './lib/origin';
 import { NextResponse, type NextRequest } from 'next/server';
 // Staging gate: HTTP basic auth on the whole site when STAGING_USER/STAGING_PASS are set.
-const LEGACY_ALIASES: Record<string, string> = { '/index.php': '/', '/index.html': '/', '/home': '/', '/home/': '/', '/home/index': '/', '/home/index/': '/', '/Articles': '/articles', '/Articles/': '/articles' };
+const LEGACY_ALIASES: Record<string, string> = { '/index.php': '/', '/index.html': '/', '/home': '/', '/home/': '/', '/home/index': '/', '/home/index/': '/', '/Articles': '/articles', '/Articles/': '/articles', '/seo/sitemap_index': '/sitemap.xml', '/seo/sitemap_index/': '/sitemap.xml' };
 export function middleware(req: NextRequest) {
   const u = process.env.STAGING_USER, p = process.env.STAGING_PASS;
   // /api/migrate/* is called cross-origin from the legacy site during the file migration; it has its own token.
