@@ -25,7 +25,7 @@ test.describe('עדכונים ללקוח על ההזמנה', () => {
     await open(page, watch, '/account?tab=orders');
     await expect(page.locator(`a[href*="itemcode=RR123456789IL"]`).first()).toBeVisible();
     await open(page, watch, `/account?tab=orders&order=${o.id}`);
-    await expect(page.getByText('למעקב אחר החבילה')).toBeVisible();
+    await expect(page.locator('a.go-track', { hasText: 'מעקב הזמנה' })).toBeVisible(); // order page (lib/orderView.ts)
     if (st) await expect(page.locator('.gt-status-msg')).toBeVisible();
     await db.order.delete({ where: { id: o.id } });
     clean(watch, 'order tracking');
