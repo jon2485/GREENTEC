@@ -270,3 +270,22 @@ proto.shiftWrapCells = function() {
 return Flickity;
 
 }));
+
+/* GREENTEC: the template's scripts load with "defer", so Flickity's own auto-init (setTimeout after
+   "interactive") can run before this plugin is registered – the hero carousel then never fades past its
+   first slide. Re-create any carousel that asked for fade but was built without it. */
+( function() {
+  function fix() {
+    if ( !window.Flickity ) return;
+    var els = document.querySelectorAll('[data-flickity]');
+    for ( var i = 0; i < els.length; i++ ) {
+      var el = els[i], f = window.Flickity.data( el );
+      if ( !f || !f.options.fade || f.fadeIndex !== undefined ) continue;
+      var opts; try { opts = JSON.parse( el.getAttribute('data-flickity') ); } catch ( e ) { continue; }
+      f.destroy(); new window.Flickity( el, opts );
+    }
+  }
+  if ( document.readyState == 'loading' ) document.addEventListener( 'DOMContentLoaded', function() { setTimeout( fix, 50 ); } );
+  else setTimeout( fix, 50 );
+  window.addEventListener( 'load', fix );
+})();

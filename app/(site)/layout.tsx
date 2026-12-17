@@ -59,7 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href={"/t/assets/css/style.css?v=" + V} />
         <link rel="stylesheet" href={"/t/assets/css/gt-app.css?v=" + V} />
         <script src="/t/vendor/flickity.pkgd.min.js" defer></script>
-        <script src="/t/vendor/flickity-fade.js" defer></script>
+        <script src={"/t/vendor/flickity-fade.js?v=" + V} defer></script>
         {st.google_site_verification ? <meta name="google-site-verification" content={st.google_site_verification} /> : null}
         {gaCart.length ? <script dangerouslySetInnerHTML={{ __html: `window.GT_GA_CART=${JSON.stringify(gaCart).replace(/</g, '\\u003c')};window.GT_GA_FIRE=${GA_FIRE};` }} /> : null}
         {codes.map((c, i) => (c.src ? <script key={i} src={c.src} async={c.async} /> : <script key={i} dangerouslySetInnerHTML={{ __html: c.code! }} />))}
