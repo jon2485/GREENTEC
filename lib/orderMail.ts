@@ -116,7 +116,8 @@ export async function mailShopNewOrder(orderId: number) {
     const o = await load(orderId); if (!o || (o.isTest && process.env.STAGING !== '1')) return false;
     const st = await db.setting.findMany({ where: { key: { in: ['orders_email', 'email'] } } });
     const val = (k: string) => (st.find((x) => x.key === k)?.value || '').trim();
-    const to = val('orders_email') || val('email') || 'sales@greentec.co.il';
+    // one or more addresses, comma separated (e.g. the owner's own-domain mailbox and a personal one)
+    const tos = (val('orders_email') || val('email') || 'sales@greentec.co.il').split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /@/.test(x));
     const modeName: Record<string, string> = { digital: 'הורדה', both: 'אלבום + הורדה', physical: 'עותק פיזי', link: 'מהדורה נוספת', checkout: 'מוצר קופה' };
     const rows = o.items.map((i) => `<tr><td style="padding:5px 0">${esc(i.name)}${i.quantity > 1 ? ` × ${i.quantity}` : ''} <span style="color:#666">(${esc(modeName[i.mode] || i.mode)})</span></td><td style="padding:5px 0;text-align:left;white-space:nowrap">${money(Number(i.price) * i.quantity)}</td></tr>`).join('');
     const who = [`${o.firstName || ''} ${o.lastName || ''}`.trim(), recipient(o), (o as any).phone || ''].filter(Boolean).map(esc).join(' · ');
@@ -127,8 +128,12 @@ ${Number(o.discount) ? `<tr><td style="padding:5px 0">הנחה</td><td style="pa
 <tr><td style="padding:8px 0;border-top:2px solid #2a2b2c"><b>סה״כ</b></td><td style="padding:8px 0;border-top:2px solid #2a2b2c;text-align:left"><b>${money(o.total)}</b></td></tr></table>
 ${button(`${SITE}/admin?am=orders&ac=view&id=${o.id}`, 'לצפייה בהזמנה בניהול')}`;
     const { sendMailDetailed } = await import('./mail');
-    const r = await sendMailDetailed(to, `הזמנה חדשה ${num(o)} – ${money(o.total)}`, wrap('הזמנה חדשה באתר', body), '').catch((e) => ({ ok: false, error: String(e) }));
-    console.log('[mail] shop new-order notice', o.id, r.ok ? 'sent' : 'FAILED ' + String((r as any).status || '') + ' ' + String((r as any).error || '').slice(0, 200));
-    return r.ok;
+    let any = false;
+    for (const to of tos) {
+      const r = await sendMailDetailed(to, `הזמנה חדשה ${num(o)} – ${money(o.total)}`, wrap('הזמנה חדשה באתר', body), '').catch((e) => ({ ok: false, error: String(e) }));
+      console.log('[mail] shop new-order notice', o.id, to.split('@')[1], r.ok ? 'sent' : 'FAILED ' + String((r as any).status || '') + ' ' + String((r as any).error || '').slice(0, 200));
+      any = any || r.ok;
+    }
+    return any;
   } catch (e) { console.error('[mail] shop new-order notice error', orderId, String(e).slice(0, 300)); return false; }
 }
