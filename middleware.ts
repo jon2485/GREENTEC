@@ -30,7 +30,9 @@ export function middleware(req: NextRequest) {
   // production: one host only – greentec.co.il → https://www.greentec.co.il (same path), so Google sees one copy of each page
   if (process.env.STAGING !== '1') {
     const host = (req.headers.get('host') || '').toLowerCase();
-    if (host === 'greentec.co.il') { const u = req.nextUrl.clone(); u.host = 'www.greentec.co.il'; u.protocol = 'https'; u.port = ''; return NextResponse.redirect(u, 301); }
+    // the Railway address must not become a second copy of the site in Google (its API endpoints keep answering)
+    const railway = host.endsWith('.up.railway.app') && !path.startsWith('/api/');
+    if (host === 'greentec.co.il' || railway) { const u = req.nextUrl.clone(); u.host = 'www.greentec.co.il'; u.protocol = 'https'; u.port = ''; return NextResponse.redirect(u, 301); }
   }
   if (isLink && !path.startsWith('/preview/')) return NextResponse.rewrite(new URL(`/preview/${ST}`, req.url));
   const res = NextResponse.next();
