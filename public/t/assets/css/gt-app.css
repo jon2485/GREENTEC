@@ -564,7 +564,8 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
   .main-header > .container.d-flex { position: relative; }
   .main-header .left-menu { align-items: center; }
   .main-header .left-menu > *, .main-header .left-menu > a { display: inline-flex !important; align-items: center; }
-  .main-header .left-menu .search-container { position: absolute !important; top: 50%; right: 72px; transform: translateY(-50%); }
+  /* no transform here: a transformed parent would trap the full-width search bar (position: fixed) inside the icon */
+  .main-header .left-menu .search-container { position: absolute !important; top: 0; bottom: 0; right: 72px; display: flex !important; align-items: center; }
   .main-header .btn-toogle-nav { display: inline-flex; align-items: center; }
   .main-header .left-menu-wrap { padding-left: 6px; } /* same outer margin as the ☰ icon on the right */
 }
