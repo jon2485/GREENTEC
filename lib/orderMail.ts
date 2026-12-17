@@ -108,3 +108,24 @@ export async function alertMissingFiles(orderId: number) {
     return await sendMail(to, subject, wrap(missing.length ? 'נמכר מוצר דיגיטלי בלי קובץ' : 'נמכר מוצר שנשלח במייל', head + a + b + button(`${SITE}/admin?am=orders&ac=view&id=${o.id}`, 'לצפייה בהזמנה')), '').catch(() => false);
   } catch { return false; }
 }
+
+/** New paid order → the shop's own mailbox (Setting "orders_email", else "email", else sales@greentec.co.il), like the legacy
+ *  site's "הזמנה חדשה" notice. Sent once, from completeOrder (first payment only). Never for test orders in production. */
+export async function mailShopNewOrder(orderId: number) {
+  try {
+    const o = await load(orderId); if (!o || (o.isTest && process.env.STAGING !== '1')) return false;
+    const st = await db.setting.findMany({ where: { key: { in: ['orders_email', 'email'] } } });
+    const val = (k: string) => (st.find((x) => x.key === k)?.value || '').trim();
+    const to = val('orders_email') || val('email') || 'sales@greentec.co.il';
+    const modeName: Record<string, string> = { digital: 'הורדה', both: 'אלבום + הורדה', physical: 'עותק פיזי', link: 'מהדורה נוספת', checkout: 'מוצר קופה' };
+    const rows = o.items.map((i) => `<tr><td style="padding:5px 0">${esc(i.name)}${i.quantity > 1 ? ` × ${i.quantity}` : ''} <span style="color:#666">(${esc(modeName[i.mode] || i.mode)})</span></td><td style="padding:5px 0;text-align:left;white-space:nowrap">${money(Number(i.price) * i.quantity)}</td></tr>`).join('');
+    const who = [`${o.firstName || ''} ${o.lastName || ''}`.trim(), recipient(o), (o as any).phone || ''].filter(Boolean).map(esc).join(' · ');
+    const body = `<p>התקבלה הזמנה חדשה ששולמה: <b dir="ltr">${esc(num(o))}</b></p><p>${who}</p>
+<table style="width:100%;border-collapse:collapse;font-size:15px">${rows}
+${Number(o.shippingPrice) ? `<tr><td style="padding:5px 0">משלוח</td><td style="padding:5px 0;text-align:left">${money(o.shippingPrice)}</td></tr>` : ''}
+${Number(o.discount) ? `<tr><td style="padding:5px 0">הנחה</td><td style="padding:5px 0;text-align:left">-${money(o.discount)}</td></tr>` : ''}
+<tr><td style="padding:8px 0;border-top:2px solid #2a2b2c"><b>סה״כ</b></td><td style="padding:8px 0;border-top:2px solid #2a2b2c;text-align:left"><b>${money(o.total)}</b></td></tr></table>
+${button(`${SITE}/admin?am=orders&ac=view&id=${o.id}`, 'לצפייה בהזמנה בניהול')}`;
+    return await sendMail(to, `הזמנה חדשה ${num(o)} – ${money(o.total)}`, wrap('הזמנה חדשה באתר', body), '').catch(() => false);
+  } catch { return false; }
+}

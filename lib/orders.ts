@@ -17,6 +17,7 @@ export async function completeOrder(orderId: number, reference = '', payCard = '
     if (st && st.id !== o.userStatusId) { await db.order.update({ where: { id: o.id }, data: { userStatusId: st.id } }); o.userStatusId = st.id; }
   }
   await mailOrderConfirmation(o.id); // first payment only (never on a repeated callback)
+  await (await import('./orderMail')).mailShopNewOrder(o.id); // the shop's own "new order" notice
   await (await import('./orderMail')).alertMissingFiles(o.id); // a download sold before its file was uploaded → tell the team
   if (!o.isTest) await (await import('./greenInvoice')).issueInvoice(o.id).catch(() => null); // חשבונית מס / קבלה (off unless GREENINVOICE_MODE is set)
   return o;
