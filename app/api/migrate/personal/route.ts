@@ -165,6 +165,10 @@ export async function GET(req: Request) {
         return { id: x.id, legacyId: x.legacyId, type: x.type, active: x.active, hasPassword: !!x.passwordHash, lastSeen: x.lastSeen, orders: x._count.orders,
           sameMailboxOtherAccounts: twins.filter((t) => t.email.split('@')[0].replace(/\./g, '').replace(/\+.*$/, '').toLowerCase() === local.toLowerCase()).map((t) => ({ id: t.id, type: t.type, createdAt: t.createdAt, lastSeen: t.lastSeen })) }; })), aliases, paidLines: lines });
   }
+  if (what === 'shopnotice') { // run the real "new order" notice for one paid order (to the shop's own mailbox) and report
+    const { mailShopNewOrder } = await import('@/lib/orderMail');
+    return json(req, { ok: await mailShopNewOrder(Number(u.searchParams.get('id'))) });
+  }
   if (what === 'shopmailtest') { // re-send the shop's "new order" notice for one paid order, with the mail provider's answer (owner's own mailbox only)
     const st = await db.setting.findMany({ where: { key: { in: ['orders_email', 'email'] } } });
     const to = (st.find((x) => x.key === 'orders_email')?.value || st.find((x) => x.key === 'email')?.value || 'sales@greentec.co.il').trim();

@@ -126,6 +126,9 @@ ${Number(o.shippingPrice) ? `<tr><td style="padding:5px 0">משלוח</td><td st
 ${Number(o.discount) ? `<tr><td style="padding:5px 0">הנחה</td><td style="padding:5px 0;text-align:left">-${money(o.discount)}</td></tr>` : ''}
 <tr><td style="padding:8px 0;border-top:2px solid #2a2b2c"><b>סה״כ</b></td><td style="padding:8px 0;border-top:2px solid #2a2b2c;text-align:left"><b>${money(o.total)}</b></td></tr></table>
 ${button(`${SITE}/admin?am=orders&ac=view&id=${o.id}`, 'לצפייה בהזמנה בניהול')}`;
-    return await sendMail(to, `הזמנה חדשה ${num(o)} – ${money(o.total)}`, wrap('הזמנה חדשה באתר', body), '').catch(() => false);
-  } catch { return false; }
+    const { sendMailDetailed } = await import('./mail');
+    const r = await sendMailDetailed(to, `הזמנה חדשה ${num(o)} – ${money(o.total)}`, wrap('הזמנה חדשה באתר', body), '').catch((e) => ({ ok: false, error: String(e) }));
+    console.log('[mail] shop new-order notice', o.id, r.ok ? 'sent' : 'FAILED ' + String((r as any).status || '') + ' ' + String((r as any).error || '').slice(0, 200));
+    return r.ok;
+  } catch (e) { console.error('[mail] shop new-order notice error', orderId, String(e).slice(0, 300)); return false; }
 }
