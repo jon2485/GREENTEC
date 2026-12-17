@@ -297,3 +297,12 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   #6b788b icons, hover/open #2c3542, current group #36c6d3, sub-items 14px/500 #b4bcc8 (padding 6px 43px), current sub-item #3e4b5c.
   Group icons = the legacy ones (FontAwesome → closest Simple Line Icon). CSS block at the end of `admin.css`; sizes are desktop
   only (≥992px keeps 44px touch targets on phones). The sidebar profile block is hidden on desktop (legacy had none).
+
+## 22. LIVE since 2026-12-17 ~14:04 Israel time
+- Cloudflare: `greentec.co.il` CNAME → `yjonbl50.up.railway.app`, `www` CNAME → `fygmetml.up.railway.app` (both proxied, SSL Full).
+  **Rollback:** both back to A `185.197.31.74` (proxied) and Railway variables `STAGING=1` + `STAGING_USER=greentec`
+  (`STAGING_PASS` was kept). DB backup "before-go-live-2026-12-17" on the Postgres service.
+- Railway variables at go-live: `STAGING=0`, `STAGING_USER` empty, `SITE_URL=https://www.greentec.co.il`, `GREENINVOICE_MODE=live`,
+  `LEGACY_IMAGE_ORIGIN` empty (the old server is no longer behind www). The Railway address 301s to www (API endpoints excepted).
+- Final legacy sync ran just before the switch (users, orders, supplier ticks, stock 3,536 checked / 27 changed; 0 orders after).
+- Still to do: delete the migration routes + MIGRATION_TOKEN (§3a/§11/§20), Search Console sitemap, Merchant Center feed, 404 log daily for 2 weeks.

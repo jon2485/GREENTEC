@@ -1,6 +1,5 @@
 /* GreenShow banner: a click plays the teaser film in a lightbox */
 (function () {
-  const SITE = 'https://preview.greenshow.co.il/';
   const box = document.createElement('div');
   box.className = 'gs-teaser';
   box.hidden = true;
@@ -12,7 +11,6 @@
       </div>
       <div class="gs-teaser-foot">
         <p><strong>GreenShow</strong> מבית גרינטק – יש למה לצפות.</p>
-        <a class="gs-teaser-go" href="${SITE}">כניסה ל־GreenShow ‹</a>
       </div>
     </div>`;
   (document.getElementById('gt-overlays') || document.body).appendChild(box);
