@@ -165,6 +165,14 @@ export async function GET(req: Request) {
         return { id: x.id, legacyId: x.legacyId, type: x.type, active: x.active, hasPassword: !!x.passwordHash, lastSeen: x.lastSeen, orders: x._count.orders,
           sameMailboxOtherAccounts: twins.filter((t) => t.email.split('@')[0].replace(/\./g, '').replace(/\+.*$/, '').toLowerCase() === local.toLowerCase()).map((t) => ({ id: t.id, type: t.type, createdAt: t.createdAt, lastSeen: t.lastSeen })) }; })), aliases, paidLines: lines });
   }
+  if (what === 'shopmailtest') { // re-send the shop's "new order" notice for one paid order, with the mail provider's answer (owner's own mailbox only)
+    const st = await db.setting.findMany({ where: { key: { in: ['orders_email', 'email'] } } });
+    const to = (st.find((x) => x.key === 'orders_email')?.value || st.find((x) => x.key === 'email')?.value || 'sales@greentec.co.il').trim();
+    const { sendMailDetailed } = await import('@/lib/mail');
+    const id = Number(u.searchParams.get('id'));
+    const r = await sendMailDetailed(to, `בדיקה: הזמנה חדשה ${id}`, `<div dir="rtl" style="font-family:Arial">זהו מייל בדיקה של עדכון "הזמנה חדשה" מהאתר (הזמנה ${id}). אם הגיע – העדכונים עובדים.</div>`);
+    return json(req, { toDomain: to.split('@')[1] || '', settingSet: !!st.find((x) => x.key === 'orders_email')?.value, ...r });
+  }
   if (what === 'ppsettle') { // pending PayPlus orders: ask PayPlus whether they were paid; completes only on PayPlus's approval with the same amount
     const { settleOrder } = await import('@/lib/payplus');
     const ids = String(u.searchParams.get('ids') || '').split(',').map(Number).filter((n) => n > 0).slice(0, 30); const out: any[] = [];
