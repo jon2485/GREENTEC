@@ -39,6 +39,13 @@ export async function POST(req: Request) {
     }
     return json(req, { products: out });
   }
+  if (kind === 'supplierOrder') { // owner-requested order on an artist page: [{supplierId, productId, pinned?, sort?}]
+    const out: any[] = [];
+    for (const r of recs) { const data: any = {}; if ('pinned' in r) data.pinned = !!r.pinned; if ('sort' in r) data.sort = Math.trunc(Number(r.sort) || 0);
+      const x = await db.productSupplier.update({ where: { productId_supplierId: { productId: +r.productId, supplierId: +r.supplierId } }, data, select: { productId: true, pinned: true, sort: true } }).catch((e: any) => ({ productId: r.productId, error: String(e.message).slice(0, 80) }));
+      out.push(x); }
+    return json(req, { rows: out });
+  }
   if (kind === 'setting') { // owner-requested setting change (allow-listed keys only)
     const out: any[] = [];
     for (const r of recs) { const key = String(r.key || ''); if (!['orders_email'].includes(key)) { out.push({ key, error: 'not allowed' }); continue; }
@@ -137,6 +144,11 @@ export async function GET(req: Request) {
       return json(req, { mode: r.mode, pdfBytes: r.pdfBytes }); }
     catch (e) { const shape = (v: string) => ({ len: v.length, trimmedLen: v.trim().length, uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()), quotes: /["'{}]/.test(v), spaces: /\s/.test(v.trim()) });
       return json(req, { error: String((e as Error).message || e).slice(0, 300), id: shape(process.env.GREENINVOICE_API_ID || ''), secret: shape(process.env.GREENINVOICE_API_SECRET || ''), same: (process.env.GREENINVOICE_API_ID || '').trim() === (process.env.GREENINVOICE_API_SECRET || '').trim(), mode: process.env.GREENINVOICE_MODE || '' }); }
+  }
+  if (what === 'supplierProducts') { // public catalog of one supplier: how its page orders them (pinned / sort / bundle / categories)
+    const sid = Number(u.searchParams.get('id'));
+    const rows = await db.productSupplier.findMany({ where: { supplierId: sid }, select: { pinned: true, sort: true, product: { select: { id: true, name: true, status: true, isSet: true, categories: { select: { category: { select: { name: true } } } } } } } });
+    return json(req, rows.map((r) => [r.product.id, r.product.status, r.product.isSet, r.pinned, r.sort, r.product.name, r.product.categories.map((c) => c.category.name).join(', ')]));
   }
   if (what === 'ppsettle') { // pending PayPlus orders: ask PayPlus whether they were paid; completes only on PayPlus's approval with the same amount
     const { settleOrder } = await import('@/lib/payplus');

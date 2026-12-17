@@ -28,11 +28,13 @@ export default async function Supplier({ params, searchParams }: P) {
   if (!s) notFound();
   const sp = await searchParams;
   const links = await db.productSupplier.findMany({ where: { supplierId: s.id, product: { status: 1 } }, include: { product: { select: cardSelect } } });
-  let rows = links.map((l) => ({ ...l.product, pinned: l.pinned, min: minPrice(l.product) }));
-  const sort = sp.sort || 'new';
-  rows.sort(sort === 'az' ? (a, b) => a.name.localeCompare(b.name, 'he') : sort === 'lo' ? (a, b) => a.min - b.min : sort === 'hi' ? (a, b) => b.min - a.min : (a, b) => b.id - a.id);
-  rows.sort((a, b) => Number(b.pinned) - Number(a.pinned));
-  const bundles = rows.filter((r) => r.isSet); rows = rows.filter((r) => !r.isSet);
+  // ProductSupplier.sort < 0 = "last on this page" (e.g. books on an audio artist's page), bundles included
+  // default order = the admin's "סידור" for this artist (ProductSupplier.sort 1..n, unsorted after them, newest first)
+  let rows = links.map((l) => ({ ...l.product, pinned: l.pinned, last: l.sort < 0, ssort: l.sort > 0 ? l.sort : 1e9, min: minPrice(l.product) }));
+  const sort = sp.sort || '';
+  rows.sort(sort === 'az' ? (a, b) => a.name.localeCompare(b.name, 'he') : sort === 'za' ? (a, b) => b.name.localeCompare(a.name, 'he') : sort === 'lo' ? (a, b) => a.min - b.min : sort === 'hi' ? (a, b) => b.min - a.min : sort === 'new' ? (a, b) => b.id - a.id : (a, b) => a.ssort - b.ssort || b.id - a.id);
+  rows.sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(a.last) - Number(b.last));
+  const bundles = rows.filter((r) => r.isSet && !r.last); rows = rows.filter((r) => !r.isSet || r.last);
   const per = [12, 24, 48].includes(+sp.per) ? +sp.per : 24; const pages = Math.max(1, Math.ceil(rows.length / per)); const page = Math.min(Math.max(1, +sp.page || 1), pages);
   const html = shopPage({ kicker: 'יוצרים וחברות', title: s.name, crumbs: [{ name: s.name }], cats: [], best: [], intro: page === 1 ? demoteH1(s.content) : '', baseUrl: `/ProductSuppliers/id/${s.id}`, query: sp,
     listing: { total: rows.length, pages, page, per, items: rows.slice((page - 1) * per, page * per), bundles } });
