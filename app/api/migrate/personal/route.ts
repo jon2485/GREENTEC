@@ -150,6 +150,18 @@ export async function GET(req: Request) {
     const rows = await db.productSupplier.findMany({ where: { supplierId: sid }, select: { pinned: true, sort: true, product: { select: { id: true, name: true, status: true, isSet: true, categories: { select: { category: { select: { name: true } } } } } } } });
     return json(req, rows.map((r) => [r.product.id, r.product.status, r.product.isSet, r.pinned, r.sort, r.product.name, r.product.categories.map((c) => c.category.name).join(', ')]));
   }
+  if (what === 'vendorUser') { // why an artist does / doesn't see "רכישות למוצרים שלי" (no personal data)
+    const sid = Number(u.searchParams.get('supplier'));
+    const prods = await db.product.findMany({ where: { suppliers: { some: { supplierId: sid } } }, select: { id: true, name: true, status: true, vendorUserId: true, vendorLegacyId: true } });
+    const uids = [...new Set(prods.map((p) => p.vendorUserId).filter(Boolean) as number[])];
+    const lids = [...new Set(prods.map((p) => p.vendorLegacyId).filter(Boolean) as number[])];
+    const users = await db.user.findMany({ where: { OR: [{ id: { in: uids } }, { legacyId: { in: lids } }] }, select: { id: true, legacyId: true, type: true, active: true, passwordHash: true, _count: { select: { orders: true } } } });
+    const aliases = await db.legacyUserAlias.findMany({ where: { legacyId: { in: lids } } });
+    const lines = uids.length ? await db.orderItem.count({ where: { product: { vendorUserId: { in: uids } }, order: { paymentStatus: 'completed', deleted: false } } }) : 0;
+    return json(req, { products: prods.length, noVendor: prods.filter((p) => !p.vendorUserId && !p.vendorLegacyId).map((p) => p.id),
+      byVendor: Object.entries(prods.reduce((m: any, p) => { const k = `${p.vendorUserId ?? '-'}/L${p.vendorLegacyId ?? '-'}`; m[k] = (m[k] || 0) + 1; return m; }, {})),
+      users: users.map((x) => ({ id: x.id, legacyId: x.legacyId, type: x.type, active: x.active, hasPassword: !!x.passwordHash, orders: x._count.orders })), aliases, paidLines: lines });
+  }
   if (what === 'ppsettle') { // pending PayPlus orders: ask PayPlus whether they were paid; completes only on PayPlus's approval with the same amount
     const { settleOrder } = await import('@/lib/payplus');
     const ids = String(u.searchParams.get('ids') || '').split(',').map(Number).filter((n) => n > 0).slice(0, 30); const out: any[] = [];
