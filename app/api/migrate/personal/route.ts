@@ -17,6 +17,28 @@ export async function POST(req: Request) {
   if (!tokenOk(tokenFrom(req, body))) return json(req, { error: 'unauthorized' }, 401);
   const kind = String(body?.kind || ''); const recs = body?.records; const dry = !!body?.dry;
   if (!Array.isArray(recs) || recs.length > 1000) return json(req, { error: 'bad batch' }, 400);
+  if (kind === 'legacyProduct') { // a product added on the legacy site after the catalog copy: created with its legacy id (catalog data only)
+    const out: any[] = [];
+    for (const r of recs) {
+      const id = +r.id; const urlPath = String(r.urlPath || '');
+      if (!id || !urlPath.startsWith('/') || !r.name) { out.push({ id, error: 'bad record' }); continue; }
+      if (await db.product.findUnique({ where: { id }, select: { id: true } })) { out.push({ id, error: 'id taken' }); continue; }
+      if (await db.product.findFirst({ where: { urlPath }, select: { id: true } })) { out.push({ id, error: 'urlPath taken' }); continue; }
+      if (dry) { out.push({ id, dry: true }); continue; }
+      const num = (v: any) => (v === '' || v == null ? null : Number(v));
+      await db.product.create({ data: {
+        id, name: String(r.name), urlPath, content: String(r.content || ''), sku: String(r.sku || ''), status: num(r.status) ?? 1,
+        quantity: num(r.quantity), price: num(r.price), newPrice: num(r.newPrice), weight: num(r.weight), releaseYear: num(r.releaseYear),
+        attributes: JSON.stringify(r.attributes || {}), mainImage: String(r.mainImage || ''), metaTitle: String(r.metaTitle || ''),
+        metaDescription: String(r.metaDescription || ''), metaKeywords: String(r.metaKeywords || ''), purchaseModes: String(r.purchaseModes || 'none'),
+        robots: 'all', vendorLegacyId: num(r.vendorLegacyId),
+        categories: { create: (r.categories || []).map((c: any) => ({ categoryId: +c })) },
+        suppliers: { create: (r.suppliers || []).map((c: any) => ({ supplierId: +c })) },
+      } as any });
+      out.push({ id, created: true });
+    }
+    return json(req, { products: out });
+  }
   if (kind === 'renumber') { // move products to other ids: [{ from, to? }] (no "to" = next id from 20000 up, the new site's own range)
     // legacy ids must stay free for the legacy catalog (orders / supplier lines / grants are matched by legacy product id)
     const out: any[] = [];
