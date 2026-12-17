@@ -155,12 +155,15 @@ export async function GET(req: Request) {
     const prods = await db.product.findMany({ where: { suppliers: { some: { supplierId: sid } } }, select: { id: true, name: true, status: true, vendorUserId: true, vendorLegacyId: true } });
     const uids = [...new Set(prods.map((p) => p.vendorUserId).filter(Boolean) as number[])];
     const lids = [...new Set(prods.map((p) => p.vendorLegacyId).filter(Boolean) as number[])];
-    const users = await db.user.findMany({ where: { OR: [{ id: { in: uids } }, { legacyId: { in: lids } }] }, select: { id: true, legacyId: true, type: true, active: true, passwordHash: true, _count: { select: { orders: true } } } });
+    const users = await db.user.findMany({ where: { OR: [{ id: { in: uids } }, { legacyId: { in: lids } }] }, select: { id: true, legacyId: true, type: true, active: true, passwordHash: true, lastSeen: true, email: true, _count: { select: { orders: true } } } });
     const aliases = await db.legacyUserAlias.findMany({ where: { legacyId: { in: lids } } });
     const lines = uids.length ? await db.orderItem.count({ where: { product: { vendorUserId: { in: uids } }, order: { paymentStatus: 'completed', deleted: false } } }) : 0;
     return json(req, { products: prods.length, noVendor: prods.filter((p) => !p.vendorUserId && !p.vendorLegacyId).map((p) => p.id),
       byVendor: Object.entries(prods.reduce((m: any, p) => { const k = `${p.vendorUserId ?? '-'}/L${p.vendorLegacyId ?? '-'}`; m[k] = (m[k] || 0) + 1; return m; }, {})),
-      users: users.map((x) => ({ id: x.id, legacyId: x.legacyId, type: x.type, active: x.active, hasPassword: !!x.passwordHash, orders: x._count.orders })), aliases, paidLines: lines });
+      users: await Promise.all(users.map(async (x) => { const local = x.email.split('@')[0].replace(/\./g, '').replace(/\+.*$/, ''); const dom = x.email.split('@')[1] || '';
+        const twins = await db.user.findMany({ where: { email: { endsWith: '@' + dom, mode: 'insensitive' }, id: { not: x.id } }, select: { id: true, email: true, type: true, createdAt: true, lastSeen: true } });
+        return { id: x.id, legacyId: x.legacyId, type: x.type, active: x.active, hasPassword: !!x.passwordHash, lastSeen: x.lastSeen, orders: x._count.orders,
+          sameMailboxOtherAccounts: twins.filter((t) => t.email.split('@')[0].replace(/\./g, '').replace(/\+.*$/, '').toLowerCase() === local.toLowerCase()).map((t) => ({ id: t.id, type: t.type, createdAt: t.createdAt, lastSeen: t.lastSeen })) }; })), aliases, paidLines: lines });
   }
   if (what === 'ppsettle') { // pending PayPlus orders: ask PayPlus whether they were paid; completes only on PayPlus's approval with the same amount
     const { settleOrder } = await import('@/lib/payplus');
