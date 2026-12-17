@@ -59,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href={"/t/assets/css/greenshow-topbar.css?v=" + V} />
         <link rel="stylesheet" href={"/t/assets/css/style.css?v=" + V} />
         <link rel="stylesheet" href={"/t/assets/css/gt-app.css?v=" + V} />
+        <link rel="stylesheet" href={"/t/assets/css/order-view.css?v=" + V} />
         <script src="/t/vendor/flickity.pkgd.min.js" defer></script>
         <script src={"/t/vendor/flickity-fade.js?v=" + V} defer></script>
         {st.google_site_verification ? <meta name="google-site-verification" content={st.google_site_verification} /> : null}

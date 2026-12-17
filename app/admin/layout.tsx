@@ -15,6 +15,7 @@ export default function AdminRoot({ children }: { children: React.ReactNode }) {
         <link rel="stylesheet" href={"/admin-assets/sli/simple-line-icons.css?v=" + V} />
         <link rel="stylesheet" href="/t/vendor/bootstrap.rtl.min.css" />
         <link rel="stylesheet" href={"/admin-assets/admin.css?v=" + V} />
+        <link rel="stylesheet" href={"/t/assets/css/order-view.css?v=" + V} />
         <link rel="icon" href="/t/assets/images/logo-v.png" />
       </head>
       <body className="adm">

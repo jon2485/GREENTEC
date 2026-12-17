@@ -148,15 +148,9 @@ export async function orderSaveItems(id: number, f: FormData) {
 export async function orderCustomerView(id: number) {
   const o = await db.order.findUnique({ where: { id }, include: { items: { include: { product: { select: { id: true, name: true, mainImage: true, digitalFile: true, onlyDigital: true, bundleItems: { include: { product: { select: { id: true, name: true, digitalFile: true } } } } } } } } } });
   if (!o) return card('צפייה כלקוח', 'לא נמצא');
-  const st = o.userStatusId ? await db.orderStatus.findUnique({ where: { id: o.userStatusId } }) : null;
-  const paid = o.paymentStatus === 'completed';
-  const rows = o.items.map((i) => {
-    const digital = i.mode === 'digital' || i.mode === 'both' || i.product?.onlyDigital;
-    const files = i.product ? [i.product, ...i.product.bundleItems.map((b) => b.product)].filter((x) => x.digitalFile) : [];
-    const dl = digital && paid ? (files.length ? files.map((x) => `<a class="btn btn-sm btn-success" href="/api/download/${x.id}">הורדה${files.length > 1 ? ': ' + esc(x.name) : ''}</a>`).join(' ') : badge('הקובץ יעלה בקרוב', 'warning')) : digital ? badge('ההורדה תיפתח אחרי התשלום', 'secondary') : '';
-    return [i.product?.mainImage ? `<img src="${esc(i.product.mainImage)}" class="adm-thumb-sm" alt="">` : '', esc(i.name), String(i.quantity), shekel(i.price), dl];
-  });
-  return card(`ההזמנה כפי שהלקוח רואה אותה · #${o.id}`, `<div class="adm-customer"><p>תאריך: ${dt(o.createdAt)} · מצב תשלום: ${payLabel(o.paymentStatus)} · סטטוס: ${esc(st?.title || '—')}</p>${table(['', 'מוצר', 'כמות', 'מחיר', 'הורדות'], rows)}<p class="fw-bold">סה״כ: ${shekel(o.total)}</p><button class="btn btn-light" disabled title="תופעל עם חיבור חשבונית ירוקה, באישור הבעלים">חשבונית (חשבונית ירוקה – בהמשך)</button></div>`, btn(A('orders', 'view', { id }), 'חזרה להזמנה', 'btn-light'));
+  // the same order page the customer sees (lib/orderView.ts)
+  const { orderDetailHtml } = await import('@/lib/orderView');
+  return card(`ההזמנה כפי שהלקוח רואה אותה · #${o.id}`, await orderDetailHtml(o as any), btn(A('orders', 'view', { id }), 'חזרה להזמנה', 'btn-light'));
 }
 
 export async function abandonedCarts() {
