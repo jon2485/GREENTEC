@@ -39,6 +39,7 @@ const FLIGHT_GATE = `(function(){try{var d=document;if(d.readyState!=='loading'|
 function flush(){if(!open||!cb)return;var h=held;held=[];for(var i=0;i<h.length;i++)cb(h[i])}
 Object.defineProperty(arr,'push',{configurable:true,get:function(){return function(){for(var i=0;i<arguments.length;i++){if(open&&cb)cb(arguments[i]);else held.push(arguments[i])}return held.length}},set:function(f){cb=f;flush()}});
 self.__next_f=arr;d.addEventListener('DOMContentLoaded',function(){open=true;flush()})}catch(e){}})();`;
+const TAWK_DEFAULT = 'https://embed.tawk.to/6a909bd5120e0034480d1637/default';
 const V = (process.env.RAILWAY_GIT_COMMIT_SHA || process.env.BUILD_ID || String(Date.now())).slice(0, 8);
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -80,6 +81,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script src={"/t/assets/js/quickview.js?v=" + V} defer></script>
         <script src={"/t/assets/js/greenshow-teaser.js?v=" + V} defer></script>
         <script src={"/t/assets/js/gt-site.js?v=" + V} defer></script>
+        {/* tawk.to live chat (owner 2026-12-17): production only, loaded after the page so it never slows the first paint.
+            Setting "tawk_embed" (an embed.tawk.to address) overrides the default property; "off" turns it off. */}
+        {trackingEnabled() && st.tawk_embed !== 'off' ? <script dangerouslySetInnerHTML={{ __html: `(function(){var u=${JSON.stringify(/^https:\/\/embed\.tawk\.to\//.test(st.tawk_embed || '') ? st.tawk_embed : TAWK_DEFAULT)};function go(){window.Tawk_API=window.Tawk_API||{};window.Tawk_LoadStart=new Date();var s=document.createElement('script');s.async=true;s.src=u;s.charset='UTF-8';s.setAttribute('crossorigin','*');document.body.appendChild(s);}if(document.readyState==='complete')setTimeout(go,1500);else window.addEventListener('load',function(){setTimeout(go,1500)});})();` }} /> : null}
       </body>
     </html>
   );
