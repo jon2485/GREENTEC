@@ -554,3 +554,7 @@ a[href^="mailto:"], .gt-user-text {
 body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom)); }
 @media (width < 576px) { .gt-wa { width: 48px; height: 48px; left: 14px; bottom: 14px; } }
 @media print { .gt-wa { display: none; } }
+/* supplier: his sales, first thing in the personal area */
+.gt-sales-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin: 0 0 18px; padding: 16px 20px; border-radius: 14px; background: #2a2b2c; color: #fff; text-decoration: none; font-family: "Heebo", sans-serif; font-size: 17px; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.gt-sales-cta b { color: #cadb2d; font-size: 19px; }
+.gt-sales-cta:hover { color: #fff; background: #1d1e1f; }

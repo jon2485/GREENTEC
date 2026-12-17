@@ -6,7 +6,7 @@ import { userDownloads } from '@/lib/downloads';
 import { esc, thumb, href, shopCard } from '@/lib/render';
 import { money } from '@/lib/format';
 import { cardSelect } from '@/lib/catalog';
-import { hasVendorProducts, vendorSales, dmyhm } from '@/lib/vendors';
+import { hasVendorProducts, vendorSales, vendorSalesWhere, dmyhm } from '@/lib/vendors';
 import { orderLineFiles, lineButtonsHtml } from '@/lib/orderFiles';
 
 export const dynamic = 'force-dynamic';
@@ -51,7 +51,10 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     pane = card('רכישות למוצרים שלי', (vs.items.length ? `<div class="table-responsive"><table class="table align-middle text-center font-heebo gt-sales"><thead><tr><th>מספר הזמנה</th><th>תאריך הזמנה</th><th>המוצר</th><th>כמות</th><th>מחיר</th></tr></thead><tbody>${vs.items.map((it) => `<tr><td data-label="מספר הזמנה"><span dir="ltr">${esc(it.order.orderNumber || String(it.order.id))}</span></td><td data-label="תאריך הזמנה"><span dir="ltr">${dmyhm(it.order.paidAt || it.order.createdAt)}</span></td><td data-label="המוצר" class="text-start">${esc(it.name)}${it.mode === 'digital' ? '<br>[מוצר דיגיטלי]' : ''}${it.order.isTest ? '<br><small>[הזמנת בדיקה]</small>' : ''}</td><td data-label="כמות">${it.quantity}</td><td data-label="מחיר">${Number(it.price)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-center">אין רכישות.</p>'));
   }
   if (tab === 'wishlist') pane = card('רשימת משאלות', wishes.length ? `<div class="shop-grid">${wishes.map((w, i) => shopCard(w.product, i)).join('')}</div>` : '<p class="text-center">הרשימה ריקה.</p>');
-  const html = `<section class="content-section"><div class="container"><h1 class="header-text text-center">פרופיל אישי</h1><p class="subheader-text">שלום ${esc(u.name || u.email)}</p><div class="tabs">${nav}<div class="tab-content pt-3">${pane}</div></div></div></section>`;
+  // a supplier sees his sales first thing (owner 2026-12-17: an artist could not find the tab among the others)
+  const salesCount = vendor && tab !== 'sales' ? await db.orderItem.count({ where: vendorSalesWhere(u.id) as any }) : 0;
+  const salesBox = vendor && tab !== 'sales' ? `<a href="/account?tab=sales" class="gt-sales-cta"><b>רכישות למוצרים שלי</b><span>${salesCount ? `${salesCount} רכישות של המוצרים שלך – לצפייה` : 'לצפייה ברכישות של המוצרים שלך'} ←</span></a>` : '';
+  const html = `<section class="content-section"><div class="container"><h1 class="header-text text-center">פרופיל אישי</h1><p class="subheader-text">שלום ${esc(u.name || u.email)}</p>${salesBox}<div class="tabs">${nav}<div class="tab-content pt-3">${pane}</div></div></div></section>`;
   const js = `{const q=document.getElementById('dlSearch');if(q)q.addEventListener('input',()=>{const v=q.value.trim();document.querySelectorAll('#dlList .download-row').forEach(r=>{r.style.display=!v||r.textContent.includes(v)?'':'none'})});}`;
   return (<><div dangerouslySetInnerHTML={{ __html: html }} /><script dangerouslySetInnerHTML={{ __html: js }} /></>);
 }
