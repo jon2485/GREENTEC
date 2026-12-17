@@ -603,16 +603,15 @@
                 <div class="position-relative heros d-flex justify-content-end flex-column">
                     <div class="position-absolute heros-bg chan-bg">
                         <div class="chan-scene" id="chanScene">
-                            <img src="./assets/images/hero-chanukah.webp" alt="חנוכייה דולקת עם סופגנייה, סביבונים ומתנות" class="chan-img" id="chanImg">
+                            <img src="./assets/images/hero-rain.webp" alt="טיפות גשם על חלון" class="chan-img rain-img" id="chanImg">
                             <div class="chan-fx" id="chanFx" aria-hidden="true"></div>
                         </div>
                     </div>
                     <div class="container position-relative z-1 heros-container">
-                        <h6 class="subheader-text mb-12px">חנוכה שמח!</h6>
-                        <h1 class="header-text">מתכוננים לחנוכה עם גרינטק</h1>
+                        <h1 class="header-text">כל הלהיטים החמים כאן</h1>
                         <div class="d-flex hero-btn">
-                            <a href="./jewish_music.html" class="btn btn-primary">לכל מוצרי חנוכה</a>
-                            <a href="./judaica_games.html" class="btn btn-outline-primary">מתנות לחג</a>
+                            <a href="/אלבומים-חדשים" class="btn btn-primary">לכל האלבומים החדשים</a>
+                            <a href="/מוזיקה-יהודית" class="btn btn-outline-primary">מוזיקה יהודית</a>
                         </div>
                     </div>
                 </div>
@@ -2248,21 +2247,22 @@
 <script src="./assets/js/quickview.js"></script>
 <script>
 {
-  /* Chanukah slide: candle glows + twinkling stars placed on the real image (object-fit: cover) */
-  const img=document.getElementById('chanImg'), fx=document.getElementById('chanFx'), scene=document.getElementById('chanScene');
-  const IW=1900, IH=892;
-  const flames=[[11.9,15.6],[15.0,15.3],[18.1,15.3],[21.2,15.3],[24.0,9.2],[27.6,15.0],[30.6,15.0],[33.6,14.6],[37.0,14.6]];
-  const stars=[[58,26],[44,33],[62,41],[68,32],[52,46],[74,24],[81,38],[88,20],[47,21],[93,44],[71,52],[56,58],[84,57],[40,48]];
-  flames.forEach((f,k)=>{const d=document.createElement('span');d.className='chan-glow';d.dataset.x=f[0];d.dataset.y=f[1];d.style.animationDelay=(-k*0.37)+'s';d.style.animationDuration=(1.6+(k%3)*0.45)+'s';fx.appendChild(d);});
-  stars.forEach((st,k)=>{const d=document.createElement('span');d.className='chan-star';d.dataset.x=st[0];d.dataset.y=st[1];d.style.animationDelay=(k*0.53%3.2)+'s';d.style.animationDuration=(2.4+(k%4)*0.6)+'s';fx.appendChild(d);});
-  function place(){
-    const W=scene.clientWidth,H=scene.clientHeight; if(!W||!H)return;
-    const sc=Math.max(W/IW,H/IH), rw=IW*sc, rh=IH*sc;
-    const px=parseFloat(getComputedStyle(img).objectPosition.split(' ')[0])/100||0.3;
-    const ox=(W-rw)*px, oy=(H-rh)*0.5;
-    fx.querySelectorAll('span').forEach(el=>{el.style.left=(ox+rw*el.dataset.x/100)+'px';el.style.top=(oy+rh*el.dataset.y/100)+'px';el.style.setProperty('--s',sc);});
+  /* Hero slide (rain): a few drops glide slowly down the glass and fade; gentle, paused for reduced motion */
+  const fx=document.getElementById('chanFx');
+  if (fx && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const N = innerWidth < 768 ? 9 : 16;
+    for (let k = 0; k < N; k++) {
+      const d = document.createElement('span'); d.className = 'rain-drop';
+      const size = 7 + Math.round(Math.random() * 9);
+      d.style.left = (4 + Math.random() * 92).toFixed(1) + '%';
+      d.style.top = (-8 + Math.random() * 60).toFixed(1) + '%';
+      d.style.setProperty('--d', size + 'px');
+      d.style.setProperty('--fall', (90 + Math.random() * 140).toFixed(0) + 'px');
+      d.style.animationDuration = (7 + Math.random() * 7).toFixed(1) + 's';
+      d.style.animationDelay = (-Math.random() * 14).toFixed(1) + 's';
+      fx.appendChild(d);
+    }
   }
-  new ResizeObserver(place).observe(scene); img.complete?place():img.addEventListener('load',place);
 }
 </script>
 <script src="./assets/js/greenshow-teaser.js"></script>

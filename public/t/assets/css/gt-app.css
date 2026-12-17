@@ -11,6 +11,18 @@
 
 /* Chanukah slide: full-bleed picture over the whole hero (template default) */
 
+/* Hero slide 1 = rain on glass (owner 2026-12-17): the picture zooms in slowly (template chanZoom) and a few drops glide down */
+.chan-scene .chan-img.rain-img { object-position: 50% 50%; }
+.rain-drop { position: absolute; width: var(--d, 10px); height: calc(var(--d, 10px) * 1.18); border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%;
+  background: radial-gradient(circle at 34% 30%, rgba(255,255,255,.95) 0 9%, rgba(255,255,255,.18) 22%, rgba(20,28,40,.55) 62%, rgba(255,255,255,.35) 100%);
+  box-shadow: 0 1px 2px rgba(0,0,0,.35), inset 0 -1px 2px rgba(255,255,255,.35); opacity: 0;
+  animation: rainGlide 10s cubic-bezier(.55,.05,.75,.6) infinite; will-change: transform, opacity; }
+.rain-drop::after { content: ""; position: absolute; left: 50%; bottom: 100%; width: 2px; height: 0; transform: translateX(-50%);
+  background: linear-gradient(to top, rgba(255,255,255,.28), rgba(255,255,255,0)); border-radius: 2px; animation: inherit; animation-name: rainTrail; }
+@keyframes rainGlide { 0% { transform: translateY(0); opacity: 0; } 12% { opacity: .9; } 30% { transform: translateY(4px); } 85% { opacity: .85; } 100% { transform: translateY(var(--fall, 140px)); opacity: 0; } }
+@keyframes rainTrail { 0%, 30% { height: 0; } 100% { height: calc(var(--fall, 140px) * .55); } }
+@media (prefers-reduced-motion: reduce) { .rain-drop { display: none; } }
+
 /* Rounded buttons: the outline button's fill (::after) was square, so on hover/touch the button looked square */
 .btn-outline-primary, .btn-secondary-outline { overflow: hidden; isolation: isolate; }
 .btn-outline-primary::after, .btn-secondary-outline::after { border-radius: inherit !important; }
