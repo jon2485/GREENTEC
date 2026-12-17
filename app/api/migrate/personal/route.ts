@@ -39,6 +39,17 @@ export async function POST(req: Request) {
     }
     return json(req, { products: out });
   }
+  if (kind === 'productPrices') { // owner-requested price fix on a product made on the new site (ids ≥ 20000 only): the 3 prices + onlyDigital
+    const out: any[] = []; const num = (v: any) => (v === null || v === '' ? null : Number.isFinite(+v) && +v >= 0 ? +v : undefined);
+    for (const r of recs) {
+      const id = +r.id; if (!(id >= 20000)) { out.push({ id, error: 'only new-site products' }); continue; }
+      const data: any = {}; for (const k of ['digitalPrice', 'physicalPrice', 'bothPrice']) if (k in r) { const v = num(r[k]); if (v === undefined) { out.push({ id, error: 'bad ' + k }); continue; } data[k] = v; }
+      if ('onlyDigital' in r) data.onlyDigital = !!r.onlyDigital;
+      const u = await db.product.update({ where: { id }, data, select: { id: true, digitalPrice: true, physicalPrice: true, bothPrice: true, onlyDigital: true } }).catch((e: any) => ({ id, error: String(e.message).slice(0, 80) }));
+      out.push(u);
+    }
+    return json(req, { products: out });
+  }
   if (kind === 'renumber') { // move products to other ids: [{ from, to? }] (no "to" = next id from 20000 up, the new site's own range)
     // legacy ids must stay free for the legacy catalog (orders / supplier lines / grants are matched by legacy product id)
     const out: any[] = [];
