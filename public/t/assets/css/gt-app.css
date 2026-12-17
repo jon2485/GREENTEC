@@ -558,3 +558,13 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
 .gt-sales-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin: 0 0 18px; padding: 16px 20px; border-radius: 14px; background: #2a2b2c; color: #fff; text-decoration: none; font-family: "Heebo", sans-serif; font-size: 17px; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
 .gt-sales-cta b { color: #cadb2d; font-size: 19px; }
 .gt-sales-cta:hover { color: #fff; background: #1d1e1f; }
+/* Phones & tablets – a balanced top row (owner 2026-12-17): ☰ + search on the right, cart + account on the left,
+   the logo exactly in the middle; every icon on the same centre line */
+@media (width < 992px) {
+  .main-header > .container.d-flex { position: relative; }
+  .main-header .left-menu { align-items: center; }
+  .main-header .left-menu > *, .main-header .left-menu > a { display: inline-flex !important; align-items: center; }
+  .main-header .left-menu .search-container { position: absolute !important; top: 50%; right: 72px; transform: translateY(-50%); }
+  .main-header .btn-toogle-nav { display: inline-flex; align-items: center; }
+  .main-header .left-menu-wrap { padding-left: 6px; } /* same outer margin as the ☰ icon on the right */
+}
