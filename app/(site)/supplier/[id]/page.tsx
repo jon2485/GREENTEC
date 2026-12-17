@@ -5,9 +5,11 @@ import { shopPage } from '@/lib/pages';
 import { listingSeo, ldScript, breadcrumbs, itemList, metaFrom, demoteH1, abs } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
+// a non-numeric id (bots try /ProductSuppliers/id/product_page.html) is simply not found – never a Prisma error
+const supplierById = (id: string) => (/^\d{1,9}$/.test(id) ? db.supplier.findUnique({ where: { id: +id } }) : Promise.resolve(null));
 type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> };
 export async function generateMetadata({ params, searchParams }: P) {
-  const s = await db.supplier.findUnique({ where: { id: +(await params).id } });
+  const s = await supplierById((await params).id);
   if (!s) return {};
   const sp = await searchParams;
   const path = s.url ? '/' + s.url : `/ProductSuppliers/id/${s.id}`;
@@ -22,7 +24,7 @@ export async function generateMetadata({ params, searchParams }: P) {
   };
 }
 export default async function Supplier({ params, searchParams }: P) {
-  const s = await db.supplier.findUnique({ where: { id: +(await params).id } });
+  const s = await supplierById((await params).id);
   if (!s) notFound();
   const sp = await searchParams;
   const links = await db.productSupplier.findMany({ where: { supplierId: s.id, product: { status: 1 } }, include: { product: { select: cardSelect } } });
