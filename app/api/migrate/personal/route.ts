@@ -131,6 +131,12 @@ export async function GET(req: Request) {
     catch (e) { const shape = (v: string) => ({ len: v.length, trimmedLen: v.trim().length, uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()), quotes: /["'{}]/.test(v), spaces: /\s/.test(v.trim()) });
       return json(req, { error: String((e as Error).message || e).slice(0, 300), id: shape(process.env.GREENINVOICE_API_ID || ''), secret: shape(process.env.GREENINVOICE_API_SECRET || ''), same: (process.env.GREENINVOICE_API_ID || '').trim() === (process.env.GREENINVOICE_API_SECRET || '').trim(), mode: process.env.GREENINVOICE_MODE || '' }); }
   }
+  if (what === 'ppsettle') { // pending PayPlus orders: ask PayPlus whether they were paid; completes only on PayPlus's approval with the same amount
+    const { settleOrder } = await import('@/lib/payplus');
+    const ids = String(u.searchParams.get('ids') || '').split(',').map(Number).filter((n) => n > 0).slice(0, 30); const out: any[] = [];
+    for (const id of ids) { try { out.push([id, await settleOrder(id)]); } catch (e) { out.push([id, 'error: ' + String(e).slice(0, 120)]); } }
+    return json(req, out);
+  }
   if (what === 'ppdiag') { // PayPlus key check: shapes only (never the values) + the gateway's answer per header style
     const k = (process.env.PAYPLUS_API_KEY || ''), s = (process.env.PAYPLUS_SECRET_KEY || ''), pg = (process.env.PAYPLUS_PAGE_UID || '');
     const shape = (v: string) => ({ len: v.length, trimmedLen: v.trim().length, uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()), quotes: /["'{}]/.test(v), spaces: /\s/.test(v.trim()) });
