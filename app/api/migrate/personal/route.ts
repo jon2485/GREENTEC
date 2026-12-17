@@ -146,7 +146,7 @@ export async function GET(req: Request) {
     const out: any = { env: process.env.PAYPLUS_ENV || '', base, keyHash: h8(k), secretHash: h8(s), key: shape(k), secret: shape(s), page: shape(pg), tries: {} };
     for (const [name, h] of Object.entries(variants)) {
       try { const r = await fetch(base + 'PaymentPages/generateLink', { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body, signal: AbortSignal.timeout(20000) }); const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch {}
-        out.tries[name] = { status: r.status, result: j?.results?.status, description: (j?.results?.description || j?.message || t).toString().slice(0, 160), gotLink: !!j?.data?.payment_page_link };
+        out.tries[name] = { status: r.status, result: j?.results?.status, description: (j?.results?.description || j?.message || t).toString().slice(0, 160), gotLink: !!j?.data?.payment_page_link, ...(name === 'authJson' && j?.data?.payment_page_link ? { link: String(j.data.payment_page_link) } : {}) };
       } catch (e) { out.tries[name] = { error: String(e).slice(0, 120) }; }
     }
     return json(req, out);
