@@ -19,7 +19,7 @@ const SITE = (process.env.SITE_URL || 'https://www.greentec.co.il').replace(/\/$
 async function resolve(slug: string[]) {
   const parts = slug.map((s) => decodeURIComponent(s));
   const path = '/' + parts.join('/');
-  const product = await db.product.findUnique({ where: { urlPath: path }, include: { images: { orderBy: { sort: 'asc' } }, categories: { include: { category: true } }, suppliers: { include: { supplier: true } } } });
+  const product = await db.product.findUnique({ where: { urlPath: path }, include: { images: { orderBy: { sort: 'asc' } }, categories: { include: { category: true } }, suppliers: { include: { supplier: true } }, labels: { select: { label: { select: { title: true, status: true } } } } } });
   if (product && product.status === 1) return { kind: 'product' as const, path, product };
   if (parts.length === 1) {
     const u = parts[0];
@@ -121,7 +121,14 @@ export default async function Page({ params, searchParams }: P) {
     const counts = supIds.length ? await db.productSupplier.groupBy({ by: ['supplierId'], where: { supplierId: { in: supIds } }, _count: true }) : [];
     const rel = await db.productRelated.findMany({ where: { productId: p.id, related: { status: 1 } }, orderBy: { sort: 'asc' }, take: 4, include: { related: { select: cardSelect } } });
     let related = rel.map((x) => x.related);
-    if (related.length < 4 && deepest) related = related.concat(await db.product.findMany({ where: { status: 1, id: { notIn: [p.id, ...related.map((x) => x.id)] }, categories: { some: { categoryId: deepest.categoryId } } }, orderBy: { id: 'desc' }, take: 4 - related.length, select: cardSelect }));
+    if (related.length < 4 && deepest) {
+      // fill from the same category, spread per product (a stable pick per page) – ordering by newest id put the same
+      // few products (e.g. id 8843) on every page of the category
+      const pool = await db.product.findMany({ where: { status: 1, id: { notIn: [p.id, ...related.map((x) => x.id)] }, categories: { some: { categoryId: deepest.categoryId } } }, select: { id: true }, take: 2000 });
+      const mix = (n: number) => { let h = (n ^ Math.imul(p.id, 0x9e3779b1)) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0; h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
+      const pick = pool.map((x) => x.id).sort((a, b) => mix(a) - mix(b)).slice(0, 4 - related.length);
+      if (pick.length) { const got = await db.product.findMany({ where: { id: { in: pick } }, select: cardSelect }); related = related.concat(pick.map((id) => got.find((g) => g.id === id)!).filter(Boolean)); }
+    }
     const blocks = await db.block.findMany({ where: { id: { in: [5, 6] } } });
     const html = productPage({
       p, related, siteUrl: SITE,

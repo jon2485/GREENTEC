@@ -12,7 +12,10 @@ const qv = (p: any) => {
 };
 // add-to-cart on a card = the first option that is on sale; a sold-out item (quantity 0, nothing else to buy) opens its page instead
 const addAttr = (p: any) => { const o = sellableOptions(p)[0]; return o ? `data-add="${p.id}" data-mode="${o.key}"` : `data-soldout="${p.id}" title="אזל מהמלאי"`; };
-const isNew = (p: any) => p.id >= 8700;
+// "חדש" badge = the legacy label "חדש" (admin → product → תוויות), like the legacy site; products added on the new site
+// (id 20000+) also count as new for their first 90 days. (It used to be id >= 8700, which kept old albums "new" forever.)
+export const isNew = (p: any) => (p.labels || []).some((l: any) => l?.label && l.label.status !== false && String(l.label.title || '').trim() === 'חדש')
+  || (p.id >= 20000 && !!p.createdAt && Date.now() - new Date(p.createdAt).getTime() < 90 * 864e5);
 
 export function albumCard(p: any) {
   return `<div class="album-card"><div class="album-media"><a href="${href(p)}" class="album-cover"><img src="${esc(thumb(p.mainImage))}" alt="${esc(p.name)}" loading="lazy">${isNew(p) ? '<span class="album-badge">חדש</span>' : ''}</a><button type="button" class="album-eye" ${qv(p)} aria-label="תצוגה מהירה: ${esc(p.name)}">${I.albumEye}</button><button type="button" class="album-cart" ${addAttr(p)} aria-label="הוספה לסל: ${esc(p.name)}">${I.albumCart}</button></div><div class="album-info"><a href="${href(p)}" class="album-title">${esc(p.name)}</a><span class="album-price">${esc(fromPrice(p))}</span></div></div>`;

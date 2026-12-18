@@ -1,6 +1,6 @@
 import { sampleUrl } from './mediaProxy';
 import { I } from './tpl';
-import { esc, shopCard, bundleCard, thumb, href } from './render';
+import { esc, shopCard, bundleCard, thumb, href, isNew } from './render';
 import { buyText, catPath, enc, money, oldPrice, priceOptions, sellableOptions } from './format';
 import { parseVariants, optLabel } from './variants';
 import { decodeEntities } from './seo';
@@ -92,7 +92,7 @@ export function productPage(o: { p: any; crumbs: Crumb[]; kicker: string; catNam
   const vars = variantsHtml(p);
   const soldOut = p.quantity === 0 && !opts.some((x) => x.key === 'digital');
   return `<section class="shop-page pp"><div class="shop-hero"><div class="container"><span class="shop-kicker">${esc(o.kicker)}</span><p class="shop-title">${esc(o.catName)}</p>${crumbsHtml(o.crumbs)}</div></div>
-<div class="container pp-wrap"><div class="pp-top"><div class="pp-gallery"><div class="pp-main" id="ppMain">${p.id >= 8700 ? '<span class="shop-badge">חדש</span>' : ''}<img src="${esc(p.mainImage || '/t/assets/images/logo.png')}" alt="${esc(p.name)}" id="ppImg" fetchpriority="high" decoding="async"></div>
+<div class="container pp-wrap"><div class="pp-top"><div class="pp-gallery"><div class="pp-main" id="ppMain">${isNew(p) ? '<span class="shop-badge">חדש</span>' : ''}<img src="${esc(p.mainImage || '/t/assets/images/logo.png')}" alt="${esc(p.name)}" id="ppImg" fetchpriority="high" decoding="async"></div>
 ${p.images.length > 1 ? `<div class="qv-thumbs pp-thumbs">${p.images.map((im: any, i: number) => `<button type="button" class="${i ? '' : 'active'}" data-src="${esc(im.url)}" aria-label="תמונה ${i + 1}"><img src="${esc(thumb(im.url))}" alt="${esc(p.name)} – תמונה ${i + 1}" loading="lazy"></button>`).join('')}</div>` : ''}
 ${sampleUrl(p.sampleFile) ? samplePlayer(sampleUrl(p.sampleFile), p.name) : ''}</div>
 <div class="pp-info"><h1 class="pp-title">${esc(p.name)}</h1>
