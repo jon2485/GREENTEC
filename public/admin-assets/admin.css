@@ -382,3 +382,16 @@ tr.dragging { opacity: .4; }
 .ord-l2 { font-size: 13px; color: #6b788b; flex-wrap: wrap; }
 .ord-l2 .badge { font-size: 11.5px; }
 .ord-st { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* visual editor for descriptions (admin.js) */
+.adm-rte-wrap { border: 1px solid #c2cad8; border-radius: 4px; background: #fff; }
+.adm-rte-bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: #f3f5f8; border-bottom: 1px solid #dfe4ec; position: sticky; top: 0; z-index: 2; }
+.adm-rte-btn { border: 1px solid #d5dbe5; background: #fff; border-radius: 4px; padding: 4px 10px; font-size: 14px; line-height: 1.4; min-height: 34px; color: #34425a; }
+.adm-rte-btn:hover { background: #eaf6f4; border-color: #22baa0; }
+.adm-rte-btn.active { background: #22baa0; color: #fff; border-color: #22baa0; }
+.adm-rte-btn:disabled { opacity: .4; }
+.adm-rte-sep { width: 1px; background: #d5dbe5; margin: 2px 4px; }
+.adm-rte { min-height: 260px; max-height: 70vh; overflow: auto; padding: 14px 16px; font-size: 16px; line-height: 1.7; outline: none; }
+.adm-rte img { max-width: 100%; height: auto; }
+.adm-rte table { border-collapse: collapse; margin: 6px 0; }
+.adm-rte th, .adm-rte td { border: 1px solid #e3e7ee; padding: 4px 8px; }
+.adm-rte-wrap textarea.adm-html { border: 0; border-radius: 0; min-height: 260px; }

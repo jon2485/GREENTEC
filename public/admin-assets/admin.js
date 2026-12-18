@@ -318,3 +318,46 @@ function pickImage(btn) {
     q.addEventListener('input', draw); draw();
   }).catch(function () { ov.querySelector('.adm-picker-grid').innerHTML = '<p class="text-danger">לא ניתן לטעון את רשימת התמונות</p>'; });
 }
+
+// Description fields: a visual editor (like the legacy admin) over the HTML textarea. The textarea stays the value that is saved;
+// it is rewritten only after a real edit, so opening and saving a product never changes stored HTML (keepUnchanged).
+(function () {
+  var BTNS = [
+    ['bold', '<b>B</b>', 'מודגש'], ['italic', '<i>I</i>', 'נטוי'], ['underline', '<u>U</u>', 'קו תחתון'], ['|'],
+    ['h2', 'כותרת', 'כותרת'], ['h3', 'כותרת משנה', 'כותרת משנה'], ['p', 'פסקה', 'טקסט רגיל'], ['|'],
+    ['insertUnorderedList', '• רשימה', 'רשימה'], ['insertOrderedList', '1. רשימה', 'רשימה ממוספרת'], ['|'],
+    ['justifyRight', '⇥', 'יישור לימין'], ['justifyCenter', '≡', 'מירכוז'], ['justifyLeft', '⇤', 'יישור לשמאל'], ['|'],
+    ['link', '🔗 קישור', 'הוספת קישור'], ['unlink', 'הסרת קישור', 'הסרת קישור'], ['removeFormat', 'ניקוי עיצוב', 'ניקוי עיצוב'], ['|'],
+    ['source', '&lt;/&gt; קוד', 'עריכת קוד HTML']
+  ];
+  function init(ta) {
+    if (ta.dataset.rte) return; ta.dataset.rte = '1';
+    var wrap = document.createElement('div'); wrap.className = 'adm-rte-wrap';
+    var bar = document.createElement('div'); bar.className = 'adm-rte-bar';
+    bar.innerHTML = BTNS.map(function (b) { return b[0] === '|' ? '<span class="adm-rte-sep"></span>' : '<button type="button" class="adm-rte-btn" data-cmd="' + b[0] + '" title="' + b[2] + '" aria-label="' + b[2] + '">' + b[1] + '</button>'; }).join('');
+    var ed = document.createElement('div'); ed.className = 'adm-rte gt-content'; ed.contentEditable = 'true'; ed.dir = 'rtl'; ed.innerHTML = ta.value;
+    ta.parentNode.insertBefore(wrap, ta); wrap.appendChild(bar); wrap.appendChild(ed); wrap.appendChild(ta);
+    ta.classList.add('d-none'); ta.setAttribute('dir', 'ltr');
+    var sync = function () { ta.value = ed.innerHTML; ta.dispatchEvent(new Event('change', { bubbles: true })); };
+    ed.addEventListener('input', sync);
+    ed.addEventListener('paste', function (e) { // pasted text arrives clean (Word / web pages bring hidden formatting)
+      var t = (e.clipboardData || window.clipboardData).getData('text/plain'); if (t == null) return; e.preventDefault();
+      var html = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split(/\r?\n\r?\n+/).map(function (p) { return p.replace(/\r?\n/g, '<br>'); }).join('</p><p>');
+      document.execCommand('insertHTML', false, t.indexOf('\n\n') > -1 ? '<p>' + html + '</p>' : html);
+    });
+    ta.addEventListener('input', function () { if (!ta.classList.contains('d-none')) ed.innerHTML = ta.value; });
+    bar.addEventListener('mousedown', function (e) { if (e.target.closest('.adm-rte-btn')) e.preventDefault(); }); // keep the selection
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest('.adm-rte-btn'); if (!b) return; var c = b.dataset.cmd;
+      if (c === 'source') { var src = ta.classList.toggle('d-none') === false; ed.classList.toggle('d-none', src); b.classList.toggle('active', src); $$('.adm-rte-btn', bar).forEach(function (x) { if (x !== b) x.disabled = src; }); if (!src) ed.innerHTML = ta.value; return; }
+      ed.focus();
+      if (c === 'link') { var u = prompt('כתובת הקישור:', 'https://'); if (u) document.execCommand('createLink', false, u); }
+      else if (c === 'h2' || c === 'h3' || c === 'p') document.execCommand('formatBlock', false, c);
+      else document.execCommand(c, false, null);
+      sync();
+    });
+  }
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var run = function () { $$('textarea.adm-html').forEach(init); };
+  if (document.readyState !== 'loading') run(); else document.addEventListener('DOMContentLoaded', run);
+})();
