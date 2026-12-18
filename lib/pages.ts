@@ -86,7 +86,10 @@ export function productPage(o: { p: any; crumbs: Crumb[]; kicker: string; catNam
   const optIcon = (k: string) => (k === 'digital' ? I.optDigital : I.optBoth);
   const optsHtml = ''; // legacy: one button per purchase option (see the buy area below), no separate chooser
   const isAttr = /shop_attributes/.test(p.content || '');
-  const desc = cleanDesc(isAttr ? p.shortContent : (p.content || p.shortContent));
+  // legacy "attributes" content = a shop_attributes table (shown under מידע נוסף). Text written around it (e.g. in the admin's
+  // visual editor) is the description; with no such text the short description is used, as before.
+  const own = isAttr ? String(p.content || '').replace(/<table[^>]*shop_attributes[\s\S]*?<\/table>/gi, '') : '';
+  const desc = cleanDesc(isAttr ? (plain(own).trim() ? own : p.shortContent) : (p.content || p.shortContent));
   const extra = isAttr ? attrRows(p.content) : [];
   const full = plain(desc); // owner 2026-12-17: the whole description at the top, no "read more" (the separate תיאור tab is gone)
   const vars = variantsHtml(p);
