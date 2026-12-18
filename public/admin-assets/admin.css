@@ -368,3 +368,17 @@ tr.dragging { opacity: .4; }
 .adm-nav mark { background: rgba(54,198,211,.35); }
 @media (min-width: 992px) { .adm-profile { display: none; } }
 @media (min-width: 992px) { .adm-shell.small .adm-nav-group ul { background: #364150; } }
+/* Orders on phones/tablets: a compact list, one order per two short lines (owner 2026-12-18: "תבניות פחות ענקיות") */
+.ord-list { border: 1px solid #e7ecf1; border-radius: 6px; overflow: hidden; background: #fff; }
+.ord-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #eef1f5; }
+.ord-row:last-child { border-bottom: 0; }
+.ord-row.ord-unpaid { background: #fafbfc; }
+.ord-row .form-check-input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; }
+.ord-main { flex: 1 1 auto; min-width: 0; color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: 3px; }
+.ord-l1, .ord-l2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ord-l1 b { color: #2a6db0; font-size: 15px; }
+.ord-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.ord-sum { flex: 0 0 auto; font-weight: 700; font-size: 15px; }
+.ord-l2 { font-size: 13px; color: #6b788b; flex-wrap: wrap; }
+.ord-l2 .badge { font-size: 11.5px; }
+.ord-st { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

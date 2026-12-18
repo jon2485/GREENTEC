@@ -29,7 +29,7 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
   if (sp.from || sp.to) where.createdAt = { ...(sp.from ? { gte: israelDay(sp.from) } : {}), ...(sp.to ? { lte: israelDay(sp.to, true) } : {}) };
   const per = 50; const page = Math.max(1, +sp.page || 1);
   const [rows, total, statuses, ships, cities] = await Promise.all([
-    db.order.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * per, take: per }), db.order.count({ where }),
+    db.order.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * per, take: per }), db.order.count({ where }), // newest first by date (test orders were renumbered 9,000,000+ and sat on top by id)
     db.orderStatus.findMany({ orderBy: [{ sort: 'asc' }, { id: 'asc' }] }), db.shippingMethod.findMany({ orderBy: { sort: 'asc' } }),
     // the most common cities, as suggestions while typing
     db.order.groupBy({ by: ['city'], where: { deleted, city: { not: '' } }, _count: { city: true }, orderBy: { _count: { city: 'desc' } }, take: 300 }),
@@ -41,12 +41,15 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
     fcol('from', 'מתאריך', sp.from, 'date') + fcol('to', 'עד תאריך', sp.to, 'date'));
   const qs = Object.fromEntries(Object.entries(sp).filter(([k]) => !['page', 'am', 'ac'].includes(k)));
   const shipName = (id: number | null) => ships.find((s) => s.id === id)?.name || '';
-  const list = table([deleted ? '' : '<input type="checkbox" class="form-check-input" data-check-all title="בחר הכל" aria-label="בחר הכל">', 'ID', 'מספר הזמנה', 'שם מלא', 'תאריך יצירה', 'סה"כ לתשלום', 'שיטת תשלום', 'משלוחים', 'מצב תשלום', 'מצב הזמנה', 'עיר', 'טלפון', 'פעולות'], rows.map((o) => [
+  // phones / tablets: one compact line per order (the full table stays on desktop)
+  const compact = `<div class="ord-list d-lg-none">${rows.length ? rows.map((o) => { const st = statuses.find((x) => x.id === o.userStatusId)?.title || '';
+    return `<div class="ord-row${o.paymentStatus === 'completed' ? '' : ' ord-unpaid'}">${deleted ? '' : `<input type="checkbox" class="form-check-input" name="sel" value="${o.id}" form="bulkForm" aria-label="בחירת הזמנה ${o.id}">`}<a class="ord-main" href="${A('orders', 'view', { id: o.id })}"><span class="ord-l1"><b>#${esc(o.orderNumber || String(o.id))}</b>${o.isTest ? ' ' + badge('בדיקה', 'info') : ''}<span class="ord-name">${esc(`${o.firstName} ${o.lastName}`.trim())}</span><span class="ord-sum">${shekel(o.total)}</span></span><span class="ord-l2"><span>${dt(o.createdAt)}</span>${badge(payLabel(o.paymentStatus), payColor[o.paymentStatus] || 'secondary')}${st ? `<span class="ord-st">${esc(st)}</span>` : ''}</span></a>${deleted ? actBtn(AJ('orders', 'restore', o.id), 'שחזור', '', 'btn-light-primary') : ''}</div>`; }).join('') : '<div class="text-center text-muted py-4">אין נתונים</div>'}</div>`;
+  const list = compact + '<div class="d-none d-lg-block">' + table([deleted ? '' : '<input type="checkbox" class="form-check-input" data-check-all title="בחר הכל" aria-label="בחר הכל">', 'ID', 'מספר הזמנה', 'שם מלא', 'תאריך יצירה', 'סה"כ לתשלום', 'שיטת תשלום', 'משלוחים', 'מצב תשלום', 'מצב הזמנה', 'עיר', 'טלפון', 'פעולות'], rows.map((o) => [
     deleted ? '' : `<input type="checkbox" class="form-check-input" name="sel" value="${o.id}" form="bulkForm">`, `<a href="${A('orders', 'view', { id: o.id })}">${o.id}</a>`, `<a href="${A('orders', 'view', { id: o.id })}">${esc(o.orderNumber || String(o.id))}</a>${o.isTest ? ' ' + badge('בדיקה', 'info') : ''}`,
     esc(`${o.firstName} ${o.lastName}`), dt(o.createdAt), shekel(o.total), methodLabel(o.paymentMethod), esc(shipName(o.shippingMethodId)),
     badge(payLabel(o.paymentStatus), payColor[o.paymentStatus] || 'secondary'), esc(statuses.find((s) => s.id === o.userStatusId)?.title || ''), esc(o.city), `<span dir="ltr">${esc(o.phone)}</span>`,
     `<div class="d-flex gap-1">${btn(A('orders', 'view', { id: o.id }), 'צפייה', 'btn-light-primary')}${o.userId ? btn(A('user', 'edit_user', { id: o.userId }), 'משתמש', 'btn-light') : ''}${deleted ? actBtn(AJ('orders', 'restore', o.id), 'שחזור', '', 'btn-light-primary') : ''}</div>`,
-  ])) + pager(A('orders', deleted ? 'deleted_list' : 'manage', qs), page, Math.ceil(total / per), total);
+  ])) + '</div>' + pager(A('orders', deleted ? 'deleted_list' : 'manage', qs), page, Math.ceil(total / per), total);
   const bulk = deleted ? '' : `<form id="bulkForm" data-ajax action="${AJ('orders', 'bulk_status')}" class="d-flex gap-2 align-items-end mb-3 flex-wrap"><label class="form-check mb-1 me-2"><input type="checkbox" class="form-check-input" data-check-all="sel"> <span class="form-check-label">בחר הכל</span></label><div><label class="form-label small mb-1">שינוי סטטוס גורף למסומנים</label><select class="form-select form-select-sm" name="userStatusId"><option value="">— מצב הזמנה —</option>${stOpts.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div><div><select class="form-select form-select-sm" name="paymentStatus"><option value="">— מצב תשלום —</option>${PAY_STATUS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div><button class="btn btn-sm btn-primary">שינוי סטטוס</button></form>`;
   return card(deleted ? 'הזמנות שנמחקו' : 'ניהול הזמנות', filters + bulk + list);
 }
