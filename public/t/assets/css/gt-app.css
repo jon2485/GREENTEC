@@ -611,3 +611,10 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
   .main-header .search-suggestions { position: absolute !important; top: calc(100% + 8px) !important; right: 0 !important; left: 0 !important; width: auto !important; margin: 0 !important; background: #fff !important; border-radius: 14px !important; box-shadow: 0 16px 36px rgba(0,0,0,.3) !important; padding: 6px 8px; max-height: 60vh !important; }
 }
 @media (992px <= width < 1200px) { .main-header #search-trigger { min-width: 0; padding: 0 12px !important; } .main-header .search-box-wrapper { width: 44px !important; } .main-header .search-box-wrapper.active { width: 360px !important; } }
+/* desktop: while searching, the menu items fade out so the field doesn't sit on top of them (owner 2026-12-19) */
+@media (min-width: 992px) {
+  .main-header .right-side .navbar-nav { transition: opacity 180ms ease; }
+  .main-header.gt-searching .right-side .navbar-nav { opacity: 0; pointer-events: none; }
+  .main-header .search-box-wrapper.active { width: 560px !important; }
+}
+@media (992px <= width < 1200px) { .main-header .search-box-wrapper.active { width: 420px !important; } }

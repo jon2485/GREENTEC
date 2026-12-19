@@ -61,6 +61,9 @@
         });
       }, 180);
     });
+    // while the search field is open the menu items fade away (the field takes their place instead of covering them)
+    var sbw = document.querySelector('.main-header .search-box-wrapper'), hdr = document.querySelector('.main-header');
+    if (sbw && hdr && window.MutationObserver) new MutationObserver(function () { hdr.classList.toggle('gt-searching', sbw.classList.contains('active')); }).observe(sbw, { attributes: true, attributeFilter: ['class'] });
     jQuery(document).on('keydown', function (e) { if (e.key === 'Escape') { jQuery('.search-box-wrapper').removeClass('active'); $sug.addClass('d-none'); } });
     // the header search is a <form action="/search">; an empty search just keeps the box open
     jQuery('.gt-search-form').on('submit', function (e) { var q = jQuery(this).find('[name=q]'); if (!q.val().trim()) { e.preventDefault(); q.focus(); } });
