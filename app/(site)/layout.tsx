@@ -39,7 +39,7 @@ const FLIGHT_GATE = `(function(){try{var d=document;if(d.readyState!=='loading'|
 function flush(){if(!open||!cb)return;var h=held;held=[];for(var i=0;i<h.length;i++)cb(h[i])}
 Object.defineProperty(arr,'push',{configurable:true,get:function(){return function(){for(var i=0;i<arguments.length;i++){if(open&&cb)cb(arguments[i]);else held.push(arguments[i])}return held.length}},set:function(f){cb=f;flush()}});
 self.__next_f=arr;d.addEventListener('DOMContentLoaded',function(){open=true;flush()})}catch(e){}})();`;
-const TAWK_DEFAULT = 'https://embed.tawk.to/6a909bd5120e0034480d1637/default';
+const TAWK_DEFAULT = 'https://embed.tawk.to/5e4eca79298c395d1ce8f925/default'; // greentec.servise tawk account (owner 2026-12-19); was 6a909bd5… in an account we can't reach
 const V = (process.env.RAILWAY_GIT_COMMIT_SHA || process.env.BUILD_ID || String(Date.now())).slice(0, 8);
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
