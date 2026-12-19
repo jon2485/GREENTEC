@@ -10,6 +10,5 @@ export default function robots() {
       disallow: ['/admin', '/api/', '/cart', '/checkout', '/account', '/pay/', '/login', '/signup', '/forgot-password', '/reset-password', '/*?*min=', '/*?*max=', '/*?*sup=', '/*?*per=', '/*?*view='],
     }],
     sitemap: `${site}/sitemap.xml`,
-    host: site,
   };
 }
