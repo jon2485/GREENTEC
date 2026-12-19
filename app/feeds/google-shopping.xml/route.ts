@@ -8,7 +8,7 @@ import { parseVariants } from '@/lib/variants';
 export const dynamic = 'force-dynamic';
 const x = (t: string) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' } as any)[c]).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 
-export async function GET() {
+export async function GET(req: Request) {
   const site = (process.env.SITE_URL || 'https://www.greentec.co.il').replace(/\/$/, '');
   const abs = (u: string) => (!u ? '' : /^https?:\/\//.test(u) ? u : site + (u.startsWith('/') ? '' : '/') + u);
   // admin → קמפיינים → google shopping: פיד פעיל, התאמות (category IDs), להוציא מן הכלל (product IDs)
@@ -16,15 +16,17 @@ export async function GET() {
   if (st.gs_enabled === '0') return new Response('Feed disabled', { status: 404 });
   const idList = (v?: string) => String(v || '').split(/[\s,]+/).map(Number).filter((n) => n > 0);
   const onlyCats = idList(st.gs_categories), exclude = idList(st.gs_exclude);
+  // ?ids=20001,8843 → a feed of just these products (e.g. promoting one album on Google Shopping first)
+  const onlyIds = idList(new URL(req.url).searchParams.get('ids') || '');
   const rows = await db.product.findMany({
-    where: { status: 1, onlyDigital: false, NOT: { mainImage: '' }, ...(exclude.length ? { id: { notIn: exclude } } : {}), ...(onlyCats.length ? { categories: { some: { categoryId: { in: onlyCats } } } } : {}), OR: [{ physicalPrice: { not: null } }, { bothPrice: { not: null } }, { AND: [{ digitalPrice: null }, { price: { not: null } }] }] },
+    where: { status: 1, onlyDigital: false, NOT: { mainImage: '' }, ...(onlyIds.length ? { id: { in: onlyIds } } : exclude.length ? { id: { notIn: exclude } } : {}), ...(onlyCats.length ? { categories: { some: { categoryId: { in: onlyCats } } } } : {}), OR: [{ physicalPrice: { not: null } }, { bothPrice: { not: null } }, { AND: [{ digitalPrice: null }, { price: { not: null } }] }] },
     include: { suppliers: { include: { supplier: true }, take: 1 }, categories: { include: { category: true } }, images: { orderBy: { sort: 'asc' }, take: 5 } },
   });
   const items = rows.map((p) => {
     const price = Number(p.physicalPrice ?? p.bothPrice ?? p.newPrice ?? p.price);
     if (!price) return '';
     const cats = p.categories.map((c) => c.category.name).join(' ');
-    const gcat = /מוזיקה|תקליטור|שמע/.test(cats) ? '855' : /סרט|DVD|וידאו/i.test(cats) ? '839' : '';
+    const gcat = /מוזיקה|תקליטור|שמע|אלבום/.test(cats) ? '855' : /סרט|DVD|וידאו/i.test(cats) ? '839' : '';
     const ptype = p.categories.map((c) => c.category.name).slice(0, 3).join(' > ');
     const v = parseVariants(p.variantsJson);
     const stock = v && v.groups.length ? Object.values(v.combos).some((c) => c.qty == null || c.qty > 0) : p.quantity == null || p.quantity > 0;
