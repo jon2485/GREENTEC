@@ -42,7 +42,10 @@ export default async function Footer() {
   html = html.replace(/<a href="#" class="contact-item">(\s*<svg[\s\S]*?<\/svg>\s*)<span class="contact-value([^"]*)">([^<]+)<\/span>/g, (m: string, icon: string, cls: string, label: string) => {
     const t = label.trim();
     const to = t.includes('@') ? `mailto:${t}` : /^[\d-]+$/.test(t) ? `tel:+972${t.replace(/-/g, '').replace(/^0/, '')}` : /משלוח/.test(t) && ship ? '/' + encodeURI(ship) : /בימים|שעות/.test(t) ? '/contact' : '';
-    return to ? `<a href="${to}" class="contact-item">${icon}<span class="contact-value${cls}">${label}</span>` : m;
+    if (!to) return m;
+    const a = `<a href="${to}" class="contact-item">${icon}<span class="contact-value${cls}">${label}</span>`;
+    // e-mail: keep Cloudflare's email obfuscation off, so customers and Google's checks see the real address
+    return t.includes('@') ? `<!--email_off-->${a}<!--/email_off-->` : a;
   });
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }
