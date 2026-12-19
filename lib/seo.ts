@@ -31,8 +31,8 @@ export const ldScript = (...objs: any[]) => objs.filter(Boolean).map((o) => `<sc
 export const organization = () => ({
   '@context': 'https://schema.org', '@type': 'OnlineStore', '@id': SITE + '/#org', name: BRAND, alternateName: ['גרינטק', 'Greentec'],
   url: SITE + '/', logo: { '@type': 'ImageObject', url: LOGO }, image: LOGO, sameAs: SOCIAL,
-  email: 'greentec.service@gmail.com', telephone: '+972-50-866-6800',
-  contactPoint: { '@type': 'ContactPoint', contactType: 'customer service', telephone: '+972-50-866-6800', email: 'greentec.service@gmail.com', availableLanguage: ['he', 'yi', 'en'], areaServed: 'IL' },
+  email: 'greentec.servise@gmail.com', telephone: '+972-50-866-6800',
+  contactPoint: { '@type': 'ContactPoint', contactType: 'customer service', telephone: '+972-50-866-6800', email: 'greentec.servise@gmail.com', availableLanguage: ['he', 'yi', 'en'], areaServed: 'IL' },
 });
 export const website = () => ({
   '@context': 'https://schema.org', '@type': 'WebSite', '@id': SITE + '/#website', url: SITE + '/', name: BRAND, inLanguage: 'he-IL', publisher: { '@id': SITE + '/#org' },

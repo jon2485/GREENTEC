@@ -48,7 +48,7 @@ export async function POST(req: Request) {
   }
   if (kind === 'setting') { // owner-requested setting change (allow-listed keys only)
     const out: any[] = [];
-    for (const r of recs) { const key = String(r.key || ''); if (!['orders_email'].includes(key)) { out.push({ key, error: 'not allowed' }); continue; }
+    for (const r of recs) { const key = String(r.key || ''); if (!['orders_email', 'email'].includes(key)) { out.push({ key, error: 'not allowed' }); continue; }
       const value = String(r.value ?? '').trim(); if (value && !value.split(/\s*,\s*/).every((v) => /^[^\s@,]+@[^\s@,]+\.[a-z]{2,}$/i.test(v))) { out.push({ key, error: 'bad e-mail' }); continue; }
       await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } }); out.push({ key, ok: true }); }
     return json(req, { settings: out });

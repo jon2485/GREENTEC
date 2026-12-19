@@ -16,7 +16,7 @@ ${sp.sent ? '<p class="gt-flash">ההודעה נשלחה. נחזור אליכם 
 <div class="col-12 col-lg-5"><div class="card custom-card"><div class="card-body gt-content"><h5 class="card-title">פרטי התקשרות</h5>
 <p>טלפון: <a href="tel:${esc((s.phone1 || '').replace(/-/g, ''))}">${esc(s.phone1 || '')}</a></p>
 ${s.whatsapp ? `<p>וואטסאפ: <a href="https://wa.me/${esc(s.whatsapp)}" target="_blank" rel="noopener">שלחו הודעה</a></p>` : ''}
-<p>אימייל: <a href="mailto:${esc(s.email || '')}">${esc(s.email || '')}</a></p>
+<p>אימייל: <!--email_off--><a href="mailto:${esc(s.email || '')}">${esc(s.email || '')}</a><!--/email_off--></p>
 ${s.hours ? `<p>שעות פעילות: ${esc(s.hours)}</p>` : ''}</div></div></div></div></div></section>`;
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }

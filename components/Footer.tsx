@@ -32,7 +32,8 @@ export default async function Footer() {
     const t = label.trim();
     const internal = t === 'צור קשר' ? '/contact' : /כניסת אמנים/.test(t) ? '/account' : catUrl(t) || supUrl(t) || (map[t] === undefined && !/^[\d-]+$/.test(t) && !t.includes('@') ? `/search?q=${encodeURIComponent(t)}` : '');
     if (internal) return `<a href="${internal}" class="contact-item">${ws}<span class="contact-value">${label}</span>`;
-    if (label.includes('@')) return `<a href="mailto:${label.trim()}" class="contact-item">${ws}<span class="contact-value">${label}</span>`;
+    // <!--email_off--> keeps Cloudflare from replacing the address with "[email protected]" (Google's checks must read it)
+    if (label.includes('@')) return `<!--email_off--><a href="mailto:${label.trim()}" class="contact-item">${ws}<span class="contact-value">${label}</span><!--/email_off-->`;
     if (/^[\d-]+$/.test(label.trim())) return `<a href="tel:${label.replace(/-/g, '')}" class="contact-item">${ws}<span class="contact-value">${label}</span>`;
     return m;
   });

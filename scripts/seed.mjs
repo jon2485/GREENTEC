@@ -109,7 +109,7 @@ async function main() {
   ];
   await db.shippingMethod.createMany({ data: ship.map((x, i) => ({ ...x, sort: i })) });
 
-  const settings = { site_name: 'גרינטק', phone1: '050-8-666-800', phone2: '', whatsapp: '972508666800', email: 'greentec.service@gmail.com', hours: 'א׳–ה׳ 10:00–16:00', free_shipping_from: '150' };
+  const settings = { site_name: 'גרינטק', phone1: '050-8-666-800', phone2: '', whatsapp: '972508666800', email: 'greentec.servise@gmail.com', hours: 'א׳–ה׳ 10:00–16:00', free_shipping_from: '150' };
   await db.setting.createMany({ data: Object.entries(settings).map(([key, value]) => ({ key, value })), skipDuplicates: true });
 
   // fix sequences after explicit ids
