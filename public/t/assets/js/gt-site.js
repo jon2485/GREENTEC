@@ -60,7 +60,9 @@
           $sug.toggleClass('d-none', !(d.items || []).length);
         });
       }, 180);
-    }).on('keydown', function (e) { if (e.key === 'Enter') location.href = '/search?q=' + encodeURIComponent(this.value.trim()); });
+    });
+    // the header search is a <form action="/search">; an empty search just keeps the box open
+    jQuery('.gt-search-form').on('submit', function (e) { var q = jQuery(this).find('[name=q]'); if (!q.val().trim()) { e.preventDefault(); q.focus(); } });
   }
   // shop toolbar → server-side sort / paging / price filter
   var shop = document.getElementById('shopGrid');

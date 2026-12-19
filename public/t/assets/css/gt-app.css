@@ -569,3 +569,11 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
   .main-header .btn-toogle-nav { display: inline-flex; align-items: center; }
   .main-header .left-menu-wrap { padding-left: 6px; } /* same outer margin as the ☰ icon on the right */
 }
+/* header search form (owner 2026-12-19: a customer couldn't "press search") – the magnifier is a real button */
+.gt-search-form { position: relative; display: block; width: 100%; margin: 0; }
+.gt-search-form .search-input-field { width: 100%; -webkit-appearance: none; appearance: none; padding-left: 48px !important; background-image: none !important; }
+.gt-search-form .search-input-field::-webkit-search-cancel-button { display: none; }
+.gt-search-go { position: absolute; top: 50%; left: 4px; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 50%; background: #cadb2d; color: #1d1d1f; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.gt-search-go:hover, .gt-search-go:focus-visible { background: #b8c923; }
+/* desktop: the suggestions list must stay readable over the photo behind the header */
+@media (min-width: 992px) { .main-header .search-suggestions { background-color: rgba(255, 255, 255, .97) !important; } .main-header .search-suggestion-item .category { color: #555 !important; } }

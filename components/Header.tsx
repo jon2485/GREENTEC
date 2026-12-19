@@ -24,7 +24,9 @@ export default async function Header({ active = '/' }: { active?: string }) {
     .replace('<button type="button" class="position-relative cart-button">', '<a href="/cart" class="position-relative cart-button" aria-label="סל קניות">')
     .replace(/<\/button>(\s*<\/div>\s*<!-- Profile -->)/, '</a>$1')
     .replace('<!-- Profile -->\n                    <a href="#"', '<!-- Profile -->\n                    <a href="/account" aria-label="החשבון שלי"')
-    .replace(/\.\/assets\//g, '/t/assets/');
+    .replace(/\.\/assets\//g, '/t/assets/')
+    // a real search form: the phone keyboard shows a "חיפוש" key, and the magnifier inside the box is a button that searches
+    .replace(/<input type="text" class="search-input-field"[^>]*>/, '<form class="gt-search-form" action="/search" method="get" role="search"><input type="search" name="q" class="search-input-field" placeholder="חיפוש..." dir="rtl" autocomplete="off" enterkeyhint="search" aria-label="חיפוש באתר"><button type="submit" class="gt-search-go" aria-label="חיפוש"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></form>');
   return (
     <header className="main-header">
       <div className="gt-utility greenshow-utility-anchor">
