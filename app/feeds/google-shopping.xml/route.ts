@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     const price = Number(p.physicalPrice ?? p.bothPrice ?? p.newPrice ?? p.price);
     if (!price) return '';
     const cats = p.categories.map((c) => c.category.name).join(' ');
-    const gcat = /מוזיקה|תקליטור|שמע|אלבום/.test(cats) ? '855' : /סרט|DVD|וידאו/i.test(cats) ? '839' : '';
+    const gcat = /מוזיקה|תקליטור|שמע|אלבו[םמ]/.test(cats) ? '855' : /סרט|DVD|וידאו/i.test(cats) ? '839' : '';
     const ptype = p.categories.map((c) => c.category.name).slice(0, 3).join(' > ');
     const v = parseVariants(p.variantsJson);
     const stock = v && v.groups.length ? Object.values(v.combos).some((c) => c.qty == null || c.qty > 0) : p.quantity == null || p.quantity > 0;
