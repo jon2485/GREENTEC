@@ -61,6 +61,7 @@
         });
       }, 180);
     });
+    jQuery(document).on('keydown', function (e) { if (e.key === 'Escape') { jQuery('.search-box-wrapper').removeClass('active'); $sug.addClass('d-none'); } });
     // the header search is a <form action="/search">; an empty search just keeps the box open
     jQuery('.gt-search-form').on('submit', function (e) { var q = jQuery(this).find('[name=q]'); if (!q.val().trim()) { e.preventDefault(); q.focus(); } });
   }

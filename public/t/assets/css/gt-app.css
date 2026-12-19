@@ -594,3 +594,20 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
 @media (1400px <= width < 1700px) { .main-header .right-side .nav-link { font-size: 17px; } .main-header .right-side .navbar-nav { gap: 22px; } }
 @media (min-width: 992px) { .main-header > .container > .left-menu-wrap { flex-shrink: 0; margin-right: 18px; } .main-header > .container > #nav { min-width: 0; } }
 @media (992px <= width < 1200px) { .main-header #search-trigger::after { content: none; } .main-header #search-trigger { padding: 7px 9px; } .main-header .right-side .navbar-nav { gap: 14px; } }
+/* desktop search, v2 (owner 2026-12-19): a wider "חיפוש" button that itself opens into the search field, in place */
+@media (min-width: 992px) {
+  .main-header .left-menu .search-container { position: relative; }
+  .main-header #search-trigger { min-width: 128px; height: 40px; justify-content: center; padding: 0 18px !important; }
+  .main-header .search-box-wrapper {
+    position: absolute !important; top: 50% !important; left: 0 !important; right: auto !important; transform: translateY(-50%) !important;
+    width: 128px !important; height: 40px; padding: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 999px !important;
+    display: block !important; opacity: 0; pointer-events: none; z-index: 130; transition: width 260ms cubic-bezier(.4,0,.2,1), opacity 160ms !important;
+  }
+  .main-header .search-box-wrapper.active { width: 420px !important; opacity: 1; pointer-events: all; }
+  .main-header .search-box-wrapper .gt-search-form { height: 40px; }
+  .main-header .search-box-wrapper .search-input-field { height: 40px; background: #fff !important; color: #1d1d1f !important; border: 2px solid #cadb2d !important; border-radius: 999px !important; padding: 0 18px 0 46px !important; font-size: 16px !important; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .main-header .search-box-wrapper .gt-search-go { width: 32px; height: 32px; left: 4px; }
+  .main-header .search-box-wrapper .gt-search-go svg { width: 17px; height: 17px; }
+  .main-header .search-suggestions { position: absolute !important; top: calc(100% + 8px) !important; right: 0 !important; left: 0 !important; width: auto !important; margin: 0 !important; background: #fff !important; border-radius: 14px !important; box-shadow: 0 16px 36px rgba(0,0,0,.3) !important; padding: 6px 8px; max-height: 60vh !important; }
+}
+@media (992px <= width < 1200px) { .main-header #search-trigger { min-width: 0; padding: 0 12px !important; } .main-header .search-box-wrapper { width: 44px !important; } .main-header .search-box-wrapper.active { width: 360px !important; } }
