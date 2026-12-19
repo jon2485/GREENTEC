@@ -577,3 +577,20 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
 .gt-search-go:hover, .gt-search-go:focus-visible { background: #b8c923; }
 /* desktop: the suggestions list must stay readable over the photo behind the header */
 @media (min-width: 992px) { .main-header .search-suggestions { background-color: rgba(255, 255, 255, .97) !important; } .main-header .search-suggestion-item .category { color: #555 !important; } }
+/* desktop search (owner 2026-12-19: "not clear and not visible"): a labelled trigger and a solid white search box */
+@media (min-width: 992px) {
+  .main-header #search-trigger { display: inline-flex !important; align-items: center; gap: 7px; padding: 6px 14px 6px 12px; border: 1px solid rgba(255,255,255,.55); border-radius: 999px; color: #fff; text-decoration: none; transition: background-color 200ms, border-color 200ms; }
+  .main-header #search-trigger::after { content: "חיפוש"; font-size: 15px; line-height: 1; color: #fff; }
+  .main-header #search-trigger:hover { background: rgba(255,255,255,.14); border-color: #cadb2d; }
+  .main-header #search-trigger .search-icon { width: 18px !important; height: 18px !important; }
+  .main-header .search-box-wrapper { background: #fff !important; backdrop-filter: none !important; border: 0 !important; border-radius: 14px !important; box-shadow: 0 16px 36px rgba(0,0,0,.35); padding: 8px; flex-direction: column; top: calc(100% + 14px) !important; transform: none !important; }
+  .main-header .search-box-wrapper .search-input-field { color: #1d1d1f !important; background: #f1f1ef !important; border-radius: 999px; padding: 12px 18px 12px 54px !important; font-size: 17px !important; }
+  .main-header .search-box-wrapper .search-input-field::placeholder { color: #8a8a86 !important; }
+  .main-header .search-box-wrapper .gt-search-go { width: 42px; height: 42px; }
+  .main-header .search-suggestions { position: static !important; margin-top: 6px; border: 0 !important; border-radius: 10px !important; box-shadow: none; max-height: 60vh !important; }
+  .main-header .search-suggestion-item { font-size: 16px !important; border-bottom: 1px solid #eee !important; display: flex; color: #1d1d1f !important; text-decoration: none; }
+}
+/* 1400–1699px (most laptops): the menu at 20px/36px gap pushed the cart and account icons off the left edge */
+@media (1400px <= width < 1700px) { .main-header .right-side .nav-link { font-size: 17px; } .main-header .right-side .navbar-nav { gap: 22px; } }
+@media (min-width: 992px) { .main-header > .container > .left-menu-wrap { flex-shrink: 0; margin-right: 18px; } .main-header > .container > #nav { min-width: 0; } }
+@media (992px <= width < 1200px) { .main-header #search-trigger::after { content: none; } .main-header #search-trigger { padding: 7px 9px; } .main-header .right-side .navbar-nav { gap: 14px; } }
