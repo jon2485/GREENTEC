@@ -382,3 +382,21 @@ document.addEventListener('click', function (e) {
     w.document.close();
   }
 });
+
+/* orders list: hover a row → the products in that order (owner 2026-12-20) */
+(function () {
+  var pop = null, cur = null;
+  function hide() { if (pop) pop.style.display = 'none'; cur = null; }
+  document.addEventListener('mouseover', function (e) {
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    var tr = e.target.closest && e.target.closest('tr'); var src = tr && tr.querySelector('[data-items]');
+    if (!src) { if (cur && !(e.target.closest && e.target.closest('.ord-pop'))) hide(); return; }
+    if (cur === tr) return; cur = tr;
+    if (!pop) { pop = document.createElement('div'); pop.className = 'ord-pop'; document.body.appendChild(pop); }
+    pop.innerHTML = src.getAttribute('data-items'); pop.style.display = 'block';
+    var r = tr.getBoundingClientRect(), h = pop.offsetHeight, top = r.bottom + 4;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+    pop.style.top = top + 'px'; pop.style.right = Math.max(8, window.innerWidth - r.right + 40) + 'px';
+  });
+  window.addEventListener('scroll', hide, true);
+})();
