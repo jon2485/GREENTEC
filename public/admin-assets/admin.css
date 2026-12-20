@@ -398,3 +398,6 @@ tr.dragging { opacity: .4; }
 
 /* order shipping label (owner 2026-12-20) */
 .adm-label { font: 700 16px/1.45 Arial, "Heebo", sans-serif; white-space: pre-wrap; background: #f7f8fa; border: 1px solid #e3e6ea; border-radius: 6px; padding: 12px 14px; margin: 0 0 10px; text-align: right; }
+
+/* order lines: the whole product name is visible (owner 2026-12-20) */
+.adm-itname { min-width: 300px; resize: vertical; white-space: normal; line-height: 1.35; }
