@@ -619,6 +619,3 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
 }
 @media (992px <= width < 1200px) { .main-header .search-box-wrapper.active { width: 420px !important; } }
 
-/* tawk.to bubble: small, sits just above the WhatsApp button (owner 2026-12-19). The iframe's inline style locks transform,
-   so zoom is used; keep Z in app/(site)/layout.tsx equal to this value. */
-#min-widget > iframe { zoom: .8 !important; }
