@@ -1,3 +1,4 @@
+import { streetLine } from '@/lib/format';
 // חשבונית ירוקה (morning) – a "חשבונית מס / קבלה" (type 320) for every paid order, like the legacy site:
 // description = order number, one row per order line (catalogNum = מק"ט, prices include VAT), shipping and discount rows,
 // the payment (credit card brand / last 4 digits / regular or payments, or PayPal), PDF e-mailed to the customer.
@@ -64,7 +65,7 @@ export function buildDocument(o: any) {
   return {
     description: String(o.orderNumber || o.id), type: 320, date: paid, lang: 'he', currency: 'ILS', vatType: 0, rounding: false, signed: true,
     attachment: !!email,
-    client: { name, ...(email ? { emails: [email] } : {}), ...(o.phone ? { phone: String(o.phone) } : {}), ...(o.address ? { address: String(o.address) } : {}), ...(o.city ? { city: String(o.city) } : {}), ...(o.zip ? { zip: String(o.zip) } : {}), country: 'IL', add: false },
+    client: { name, ...(email ? { emails: [email] } : {}), ...(o.phone ? { phone: String(o.phone) } : {}), ...(o.address ? { address: streetLine(o) } : {}), ...(o.city ? { city: String(o.city) } : {}), ...(o.zip ? { zip: String(o.zip) } : {}), country: 'IL', add: false },
     income, payment: [payment],
   };
 }

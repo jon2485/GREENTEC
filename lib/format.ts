@@ -29,3 +29,9 @@ export const oldPrice = (p: any, charged: number) => (p.newPrice != null && p.pr
 export const buyText = (o: { label: string; price: number } | undefined) => (o ? `${o.label} - ${money(o.price)}` : 'הוספה לסל');
 export const fromPrice = (p: any) => { const o = priceOptions(p); if (!o.length) return ''; const m = Math.min(...o.map((x) => x.price)); return (o.length > 1 ? 'מ־' : '') + money(m); };
 export const stripHtml = (h: string) => (h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Street line of an order: street + house number, then apartment / floor when given (owner 2026-12-20). */
+export function streetLine(o: { address?: string | null; houseNumber?: string | null; apartment?: string | null; floor?: string | null }) {
+  const s = [String(o.address || '').trim(), String(o.houseNumber || '').trim()].filter(Boolean).join(' ');
+  return [s, o.apartment ? `דירה ${String(o.apartment).trim()}` : '', o.floor ? `קומה ${String(o.floor).trim()}` : ''].filter(Boolean).join(', ');
+}

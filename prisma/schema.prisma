@@ -329,6 +329,9 @@ model Order {
   email           String   @default("")
   phone           String   @default("")
   address         String   @default("")
+  houseNumber     String   @default("") // מספר בית (checkout, owner 2026-12-20)
+  apartment       String   @default("") // דירה
+  floor           String   @default("") // קומה
   city            String   @default("")
   zip             String   @default("")
   country         String   @default("ישראל")

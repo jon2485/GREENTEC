@@ -1,3 +1,4 @@
+import { streetLine } from '@/lib/format';
 // The customer's view of one order (personal area → הזמנות → צפייה, and the thank-you page after payment).
 // Owner 2026-12-17: laid out like a big Israeli shop's order page (header with number / date / status, a row per product with
 // its picture, unit price and quantity, delivery and payment rows, a summary footer) – in Greentec's colours (#2a2b2c / #cadb2d).
@@ -22,7 +23,7 @@ const I = {
   doc: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
 };
 
-type O = { id: number; orderNumber: string | null; createdAt: Date; paidAt: Date | null; paymentStatus: string; paymentMethod: number; userStatusId: number | null; total: any; shippingPrice: any; shippingMethodId: number | null; discount: any; couponCode: string; address: string; city: string; trackingCode: string; payCard: string; invoiceUrl: string | null; invoiceNumber: string | null; items: { id: number; productId: number | null; name: string; mode: string; quantity: number; price: any }[] };
+type O = { id: number; orderNumber: string | null; createdAt: Date; paidAt: Date | null; paymentStatus: string; paymentMethod: number; userStatusId: number | null; total: any; shippingPrice: any; shippingMethodId: number | null; discount: any; couponCode: string; address: string; houseNumber?: string; apartment?: string; floor?: string; city: string; trackingCode: string; payCard: string; invoiceUrl: string | null; invoiceNumber: string | null; items: { id: number; productId: number | null; name: string; mode: string; quantity: number; price: any }[] };
 
 export async function orderDetailHtml(o: O, opts: { back?: boolean } = {}) {
   const [statuses, lf, prods, ship] = await Promise.all([
@@ -54,7 +55,7 @@ export async function orderDetailHtml(o: O, opts: { back?: boolean } = {}) {
 ${opts.back ? '<a class="go-back" href="/account?tab=orders">→ חזרה להזמנות שלי</a>' : ''}
 <div class="go-card">
 <div class="go-head"><div><div class="go-num">הזמנה מס׳: <b dir="ltr">${esc(num)}</b></div><div class="go-sub">מסופק ע״י: גרינטק</div><div class="go-sub">תאריך הזמנה: <span dir="ltr">${dmy(o.createdAt)}</span></div></div><span class="go-pill${paid ? ' ok' : ''}">${esc(pill)}</span></div>
-<div class="go-deliver"><span class="go-ico">${shipped ? I.box : I.dl}</span><div><b>${shipped ? `משלוח${(ship as any)?.name ? ` · ${esc((ship as any).name)}` : ''}` : 'הורדה דיגיטלית'}</b><div class="go-sub">${shipped ? esc([o.address, o.city].filter(Boolean).join(', ')) : paid ? 'הקבצים זמינים להורדה כאן ובאזור האישי תחת "ההורדות שלי"' : 'ההורדה תיפתח מיד אחרי התשלום'}</div></div>
+<div class="go-deliver"><span class="go-ico">${shipped ? I.box : I.dl}</span><div><b>${shipped ? `משלוח${(ship as any)?.name ? ` · ${esc((ship as any).name)}` : ''}` : 'הורדה דיגיטלית'}</b><div class="go-sub">${shipped ? esc([streetLine(o), o.city].filter(Boolean).join(', ')) : paid ? 'הקבצים זמינים להורדה כאן ובאזור האישי תחת "ההורדות שלי"' : 'ההורדה תיפתח מיד אחרי התשלום'}</div></div>
 ${o.trackingCode ? `<a class="go-track" href="${esc(trackingHref(o.trackingCode))}" target="_blank" rel="noopener">${I.box}<span>מעקב הזמנה</span></a>` : ''}</div>
 ${st?.message && paid ? `<div class="go-msg gt-status-msg">${st.message}</div>` : ''}
 <div class="go-items">${o.items.map(row).join('')}</div>

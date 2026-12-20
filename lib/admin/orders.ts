@@ -87,13 +87,15 @@ export async function orderView(id: number) {
     ? `<p class="m-0">חשבונית מס / קבלה <b dir="ltr">${esc(o.invoiceNumber)}</b>${o.invoiceUrl ? ` · <a href="${esc(o.invoiceUrl)}" target="_blank" rel="noopener">צפייה בחשבונית</a>` : ''}</p>`
     : `${o.invoiceError ? `<div class="small ${/^תצוגה מקדימה תקינה/.test(o.invoiceError) ? 'text-success' : 'text-danger'} mb-2">${esc(o.invoiceError)}</div>` : ''}<p class="small text-muted mb-2">${im === 'off' ? 'חשבונית ירוקה לא מחוברת.' : im === 'preview' ? 'מצב בדיקה: נבנית תצוגה מקדימה בלבד, לא מופקת חשבונית אמיתית.' : o.legacy ? 'הזמנה מהאתר הישן – החשבונית שלה הופקה שם.' : 'חשבונית מופקת אוטומטית אחרי התשלום.'}</p>${im !== 'off' && o.paymentStatus === 'completed' ? actBtn(AJ('orders', 'invoice', id), im === 'live' ? 'הפקת חשבונית עכשיו' : 'בדיקת חשבונית (תצוגה מקדימה)', im === 'live' ? 'להפיק חשבונית מס / קבלה אמיתית להזמנה הזו ולשלוח אותה ללקוח?' : '', 'btn-light-primary') : ''}${im !== 'off' ? ` <a class="btn btn-sm btn-light" target="_blank" href="/admin/invoice-preview/${id}">PDF לדוגמה</a>` : ''}`);
   const fld = (list: string[]) => `<div class="row">${list.map((x) => { const [k, l] = x.split(':'); return `<div class="col-md-6">${fText(k, l, (o as any)[k])}</div>`; }).join('')}</div>`;
-  const right = form(AJ('orders', 'save_customer', id), card('פרטי לקוח', fld(['firstName:שם פרטי', 'lastName:שם משפחה', 'email:מייל', 'phone:טלפון']) + (o.userId ? `<p class="small mb-0">משתמש: <a href="${A('user', 'edit_user', { id: o.userId })}">#${o.userId} ${esc(o.user?.email || '')}</a></p>` : '<p class="small text-muted mb-0">הזמנת אורח</p>')) + card('פרטי משלוח', fld(['address:כתובת', 'city:עיר', 'zip:מיקוד', 'country:ארץ', 'trackingCode:קישור מעקב הזמנה'])), 'שמירת פרטים');
+  const right = form(AJ('orders', 'save_customer', id), card('פרטי לקוח', fld(['firstName:שם פרטי', 'lastName:שם משפחה', 'email:מייל', 'phone:טלפון']) + (o.userId ? `<p class="small mb-0">משתמש: <a href="${A('user', 'edit_user', { id: o.userId })}">#${o.userId} ${esc(o.user?.email || '')}</a></p>` : '<p class="small text-muted mb-0">הזמנת אורח</p>')) + card('פרטי משלוח', fld(['address:כתובת', 'houseNumber:מספר בית', 'apartment:דירה', 'floor:קומה', 'city:עיר', 'zip:מיקוד', 'country:ארץ', 'trackingCode:קישור מעקב הזמנה'])), 'שמירת פרטים');
   // shipping label (owner 2026-12-20): ready to copy / print, in the owner's own layout
   const lblPhone = (v: string) => { let d = String(v || '').replace(/[^\d+]/g, ''); if (d.startsWith('+972')) d = '0' + d.slice(4); else if (d.startsWith('972') && d.length === 12) d = '0' + d.slice(3); return /^0\d{9}$/.test(d) ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : String(v || '').trim(); };
   // the address field often holds the whole address ("street, 3/47, city, Israel, zip") – keep only street + number, as in the template
   const lblNorm = (x: string) => x.replace(/[\s"'`׳״.-]+/g, '').toLowerCase();
   const lblDrop = new Set([o.city, o.zip, o.country, 'ישראל', 'Israel', 'IL'].filter(Boolean).map(lblNorm));
-  const lblStreet = o.address.split(',').map((x) => x.trim()).filter((x) => x && !lblDrop.has(lblNorm(x)) && !(/^\d{5,7}$/.test(x.replace(/\s/g, '')))).join(' ');
+  const lblStreet0 = o.address.split(',').map((x) => x.trim()).filter((x) => x && !lblDrop.has(lblNorm(x)) && !(/^\d{5,7}$/.test(x.replace(/\s/g, ''))))
+    .join(' ');
+  const lblStreet = (await import('@/lib/format')).streetLine({ ...o, address: lblStreet0 });
   const lblText = ['לכבוד:', `${o.firstName} ${o.lastName}`.trim(), lblStreet, [o.city.trim(), o.zip.trim()].filter(Boolean).join(' , '), (o.country || 'ישראל').trim(), ...(o.phone ? [`נייד - ${lblPhone(o.phone)}`] : []), '', 'מאת:', 'גרינטק', 'תא דואר 592', 'נס ציונה , 7410402', 'ישראל', 'נייד - 050-8666-800'].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
   const label = o.address.trim() || o.city.trim() ? card('תווית משלוח', `<pre id="ordLabel" class="adm-label" dir="rtl">${esc(lblText)}</pre><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-primary" data-copy="#ordLabel">העתקה</button><button type="button" class="btn btn-sm btn-light" data-print-label="#ordLabel">הדפסה</button></div>`) : '';
   const custNotes = card('הערות לקוח', o.notes ? `<div>${esc(o.notes).replace(/\n/g, '<br>')}</div>` : '<p class="text-muted small mb-0">אין הערות</p>');
@@ -129,7 +131,7 @@ export async function orderSavePayment(id: number, f: FormData) {
   return { status: 'success', message: 'ההזמנה עודכנה' + (mailed ? ' · נשלח מייל ללקוח' : ''), reload: true };
 }
 export async function orderSaveCustomer(id: number, f: FormData) {
-  const data: any = {}; for (const k of ['firstName', 'lastName', 'email', 'phone', 'address', 'city', 'zip', 'country', 'trackingCode']) data[k] = str(f.get(k));
+  const data: any = {}; for (const k of ['firstName', 'lastName', 'email', 'phone', 'address', 'houseNumber', 'apartment', 'floor', 'city', 'zip', 'country', 'trackingCode']) data[k] = str(f.get(k));
   const before = await db.order.findUnique({ where: { id }, select: { trackingCode: true } });
   await db.order.update({ where: { id }, data });
   const mailed = data.trackingCode && data.trackingCode !== (before?.trackingCode || '') ? await mailTracking(id) : false;
