@@ -361,3 +361,24 @@ function pickImage(btn) {
   var run = function () { $$('textarea.adm-html').forEach(init); };
   if (document.readyState !== 'loading') run(); else document.addEventListener('DOMContentLoaded', run);
 })();
+
+/* order shipping label: copy / print (owner 2026-12-20) */
+document.addEventListener('click', function (e) {
+  var c = e.target.closest && e.target.closest('[data-copy]');
+  if (c) {
+    var el = document.querySelector(c.getAttribute('data-copy')); if (!el) return;
+    var t = el.innerText, done = function () { var o = c.textContent; c.textContent = 'הועתק ✓'; setTimeout(function () { c.textContent = o; }, 1500); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, function () { fallback(); });
+    else fallback();
+    function fallback() { var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (x) {} ta.remove(); }
+    return;
+  }
+  var p = e.target.closest && e.target.closest('[data-print-label]');
+  if (p) {
+    var l = document.querySelector(p.getAttribute('data-print-label')); if (!l) return;
+    var w = window.open('', '_blank', 'width=700,height=800'); if (!w) return;
+    var esc = function (s) { return s.replace(/[&<>]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]; }); };
+    w.document.write('<!doctype html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>תווית משלוח</title><style>body{margin:24px;font-family:Arial,"Heebo",sans-serif}pre{font:bold 28px/1.35 Arial,"Heebo",sans-serif;white-space:pre-wrap;margin:0}@media print{body{margin:10mm}}</style></head><body><pre>' + esc(l.innerText) + '</pre><script>window.onload=function(){window.print()}<\/script></body></html>');
+    w.document.close();
+  }
+});
