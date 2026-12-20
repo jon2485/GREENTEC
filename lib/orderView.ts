@@ -23,7 +23,7 @@ const I = {
   doc: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
 };
 
-type O = { id: number; orderNumber: string | null; createdAt: Date; paidAt: Date | null; paymentStatus: string; paymentMethod: number; userStatusId: number | null; total: any; shippingPrice: any; shippingMethodId: number | null; discount: any; couponCode: string; address: string; houseNumber?: string; apartment?: string; floor?: string; city: string; trackingCode: string; payCard: string; invoiceUrl: string | null; invoiceNumber: string | null; items: { id: number; productId: number | null; name: string; mode: string; quantity: number; price: any }[] };
+type O = { id: number; orderNumber: string | null; createdAt: Date; paidAt: Date | null; paymentStatus: string; paymentMethod: number; userStatusId: number | null; total: any; shippingPrice: any; shippingMethodId: number | null; discount: any; couponCode: string; address: string; houseNumber?: string; apartment?: string; floor?: string; city: string; trackingCode: string; payCard: string; invoiceUrl: string | null; invoiceNumber: string | null; items: { id: number; productId: number | null; name: string; mode: string; quantity: number; price: any; origPrice?: any }[]; legacy?: boolean };
 
 export async function orderDetailHtml(o: O, opts: { back?: boolean } = {}) {
   const [statuses, lf, prods, ship] = await Promise.all([
@@ -44,7 +44,8 @@ export async function orderDetailHtml(o: O, opts: { back?: boolean } = {}) {
 
   const row = (i: O['items'][number]) => {
     const p = prods.find((x) => x.id === i.productId);
-    const unit = Number(i.price);
+    // legacy lines sometimes hold the LINE total in price (qty 4 × ₪30 → 120)
+    const unit = o.legacy && i.quantity > 1 && i.origPrice != null && Math.abs(Number(i.price) - Number(i.origPrice) * i.quantity) < 0.01 ? Number(i.origPrice) : Number(i.price);
     const old = p && p.newPrice != null && p.price != null && Number(p.price) > unit + 0.001 && i.mode === 'physical' ? Number(p.price) : null;
     const img = `<img src="${esc(thumb(p?.mainImage || ''))}" alt="${esc(i.name)}" loading="lazy">`;
     const name = p?.urlPath ? `<a href="${esc(encodeURI(p.urlPath))}">${esc(i.name)}</a>` : esc(i.name);

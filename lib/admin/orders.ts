@@ -161,7 +161,7 @@ export async function orderSaveItems(id: number, f: FormData) {
   await db.$transaction(ops);
   if (f.getAll('recalc').includes('1')) {
     const o = await db.order.findUnique({ where: { id }, include: { items: true } });
-    if (o) await db.order.update({ where: { id }, data: { total: Math.max(0, o.items.filter((i) => i.exists).reduce((s, i) => s + Number(i.price) * i.quantity, 0) + Number(o.shippingPrice) - Number(o.discount)) } });
+    if (o) await db.order.update({ where: { id }, data: { total: Math.max(0, o.items.filter((i) => i.exists).reduce((s, i) => s + (o.legacy && i.quantity > 1 && Math.abs(Number(i.price) - Number(i.origPrice) * i.quantity) < 0.01 ? Number(i.price) : Number(i.price) * i.quantity), 0) + Number(o.shippingPrice) - Number(o.discount)) } });
   }
   await grantForOrder(id);
   return { status: 'success', message: 'השורות נשמרו', reload: true };
