@@ -472,7 +472,7 @@ a.gt-ann-item::after { content: "‹"; color: #cadb2d; font-weight: 700; margin-
 .gt-or::before, .gt-or::after { content: ""; flex: 1; border-top: 1px solid #e3e3dc; }
 
 /* checkout: shipping method info from the admin (legacy HTML) */
-.gt-ship-info{margin-top:4px;line-height:1.5}.gt-ship-info p{margin:0 0 2px}.gt-ship-info .fa{display:none}
+
 /* account: the status message from the admin (legacy HTML) */
 .gt-status-msg{background:#f6f8e6;border-radius:10px;padding:12px 16px;margin:12px 0}.gt-status-msg p{margin:0 0 4px}
 
@@ -619,3 +619,27 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
 }
 @media (992px <= width < 1200px) { .main-header .search-box-wrapper.active { width: 420px !important; } }
 
+
+/* checkout: shipping methods as cards (2026-12-21) */
+.gt-ship-list{display:flex;flex-direction:column;gap:10px}
+.gt-ship{border:1.5px solid #e3e6ea;border-radius:14px;background:#fff;transition:border-color .15s,box-shadow .15s,background .15s}
+.gt-ship:hover{border-color:#c9cfd6}
+.gt-ship.is-sel{border-color:#9db300;background:#fbfdf1;box-shadow:0 0 0 3px rgba(202,219,45,.25)}
+.gt-ship-row{display:flex;align-items:center;gap:12px;padding:14px 16px;margin:0;cursor:pointer}
+.gt-ship-radio{appearance:none;-webkit-appearance:none;flex:0 0 auto;width:22px;height:22px;border:2px solid #b8bec6;border-radius:50%;margin:0;display:grid;place-content:center;background:#fff}
+.gt-ship-radio:checked{border-color:#7f9200}
+.gt-ship-radio:checked::before{content:"";width:12px;height:12px;border-radius:50%;background:#9db300}
+.gt-ship-radio:focus-visible{outline:2px solid #2a2b2c;outline-offset:2px}
+.gt-ship-ico{flex:0 0 40px;width:40px;height:40px;border-radius:10px;background:#f2f4f6;display:grid;place-items:center}
+.gt-ship.is-sel .gt-ship-ico{background:#cadb2d}
+.gt-ship-ico svg{width:22px;height:22px;fill:none;stroke:#2a2b2c;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.gt-ship-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}
+.gt-ship-name{font-weight:600;font-size:16px;line-height:1.35;color:#1f2328}
+.gt-ship-chips{display:flex;flex-wrap:wrap;gap:6px}
+.gt-ship-chip{font-size:12.5px;line-height:1;padding:5px 9px;border-radius:999px;background:#f0f2f4;color:#4b5563;white-space:nowrap}
+.gt-ship-chip-free{background:#eef6d2;color:#4d5c00}
+.gt-ship-price{flex:0 0 auto;font-weight:700;font-size:17px;color:#1f2328;white-space:nowrap}
+.gt-ship-price.is-free{color:#5c7000}
+.gt-ship-info{margin:0 16px 14px;padding:10px 14px;border-radius:10px;background:#fff;border:1px dashed #d6dbe0;font-size:14px;line-height:1.55;color:#4b5563}
+.gt-ship-info p{margin:0 0 3px}.gt-ship-info p:last-child{margin:0}.gt-ship-info .fa{display:none}
+@media (max-width:575px){.gt-ship-row{padding:12px;gap:10px}.gt-ship-ico{flex-basis:34px;width:34px;height:34px}.gt-ship-name{font-size:15px}.gt-ship-price{font-size:16px}}
