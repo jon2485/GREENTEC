@@ -52,10 +52,10 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
   const shipName = (id: number | null) => ships.find((s) => s.id === id)?.name || '';
   // phones / tablets: one compact line per order (the full table stays on desktop)
   const compact = `<div class="ord-list d-lg-none">${rows.length ? rows.map((o) => { const st = statuses.find((x) => x.id === o.userStatusId)?.title || '';
-    return `<div class="ord-row${o.paymentStatus === 'completed' ? '' : ' ord-unpaid'}">${deleted ? '' : `<input type="checkbox" class="form-check-input" name="sel" value="${o.id}" form="bulkForm" aria-label="בחירת הזמנה ${o.id}">`}<a class="ord-main" href="${A('orders', 'view', { id: o.id })}"><span class="ord-l1"><b>#${esc(o.orderNumber || String(o.id))}</b>${o.isTest ? ' ' + badge('בדיקה', 'info') : ''}<span class="ord-name">${esc(`${o.firstName} ${o.lastName}`.trim())}</span><span class="ord-sum">${shekel(o.total)}</span></span><span class="ord-l2"><span>${dt(o.createdAt)}</span>${badge(payLabel(o.paymentStatus), payColor[o.paymentStatus] || 'secondary')}${st ? `<span class="ord-st">${esc(st)}</span>` : ''}</span></a>${deleted ? actBtn(AJ('orders', 'restore', o.id), 'שחזור', '', 'btn-light-primary') : ''}</div>`; }).join('') : '<div class="text-center text-muted py-4">אין נתונים</div>'}</div>`;
+    return `<div class="ord-row${o.paymentStatus === 'completed' ? '' : ' ord-unpaid'}">${deleted ? '' : `<input type="checkbox" class="form-check-input" name="sel" value="${o.id}" form="bulkForm" aria-label="בחירת הזמנה ${o.id}">`}<a class="ord-main" href="${A('orders', 'view', { id: o.id })}"><span class="ord-l1"><b>#${esc(o.orderNumber || String(o.id))}</b>${o.isTest ? ' ' + badge('בדיקה', 'info') : ''}<span class="ord-name cust-link" data-customer="${o.id}" role="button">${esc(`${o.firstName} ${o.lastName}`.trim())}</span><span class="ord-sum">${shekel(o.total)}</span></span><span class="ord-l2"><span>${dt(o.createdAt)}</span>${badge(payLabel(o.paymentStatus), payColor[o.paymentStatus] || 'secondary')}${st ? `<span class="ord-st">${esc(st)}</span>` : ''}</span></a>${deleted ? actBtn(AJ('orders', 'restore', o.id), 'שחזור', '', 'btn-light-primary') : ''}</div>`; }).join('') : '<div class="text-center text-muted py-4">אין נתונים</div>'}</div>`;
   const list = compact + '<div class="d-none d-lg-block">' + table([deleted ? '' : '<input type="checkbox" class="form-check-input" data-check-all title="בחר הכל" aria-label="בחר הכל">', 'ID', 'מספר הזמנה', 'שם מלא', 'תאריך יצירה', 'סה"כ לתשלום', 'שיטת תשלום', 'משלוחים', 'מצב תשלום', 'מצב הזמנה', 'עיר', 'טלפון', 'פעולות'], rows.map((o) => [
     deleted ? '' : `<input type="checkbox" class="form-check-input" name="sel" value="${o.id}" form="bulkForm">`, `<a href="${A('orders', 'view', { id: o.id })}">${o.id}</a>`, `<a href="${A('orders', 'view', { id: o.id })}" data-items="${itemsPop(o)}">${esc(o.orderNumber || String(o.id))}</a>${o.isTest ? ' ' + badge('בדיקה', 'info') : ''}`,
-    esc(`${o.firstName} ${o.lastName}`), dt(o.createdAt), shekel(o.total), methodLabel(o.paymentMethod), esc(shipName(o.shippingMethodId)),
+    `<a href="#" class="cust-link" data-customer="${o.id}" title="פרטי הלקוח וההזמנות הקודמות שלו">${esc(`${o.firstName} ${o.lastName}`.trim() || o.email || 'לקוח')}</a>`, dt(o.createdAt), shekel(o.total), methodLabel(o.paymentMethod), esc(shipName(o.shippingMethodId)),
     badge(payLabel(o.paymentStatus), payColor[o.paymentStatus] || 'secondary'), esc(statuses.find((s) => s.id === o.userStatusId)?.title || ''), esc(o.city), `<span dir="ltr">${esc(o.phone)}</span>`,
     `<div class="d-flex gap-1">${btn(A('orders', 'view', { id: o.id }), 'צפייה', 'btn-light-primary')}${o.userId ? btn(A('user', 'edit_user', { id: o.userId }), 'משתמש', 'btn-light') : ''}${deleted ? actBtn(AJ('orders', 'restore', o.id), 'שחזור', '', 'btn-light-primary') : ''}</div>`,
   ])) + '</div>' + pager(A('orders', deleted ? 'deleted_list' : 'manage', qs), page, Math.ceil(total / per), total);
@@ -356,4 +356,32 @@ export async function statusReorderSave(f: FormData) {
   const order = f.getAll('sid').map(Number);
   await db.$transaction(order.map((id, i) => db.orderStatus.update({ where: { id }, data: { sort: i + 1 } })));
   return { status: 'success', message: 'הסדר נשמר' };
+}
+
+// orders list → click the customer's name (owner 2026-12-21): his details + every earlier order, in a popup.
+// The same customer = the same account, or the same e-mail / phone on guest orders.
+export async function customerCard(orderId: number) {
+  const o = await db.order.findUnique({ where: { id: orderId }, include: { user: true } });
+  if (!o) return { status: 'error', message: 'ההזמנה לא נמצאה' };
+  const email = o.email.trim(), phone = o.phone.replace(/\D/g, '');
+  const or: any[] = [];
+  if (o.userId) or.push({ userId: o.userId });
+  if (email) or.push({ email: { equals: email, mode: 'insensitive' } });
+  if (phone.length >= 9) or.push({ phone: { contains: phone.slice(-9) } }, { phone: o.phone.trim() });
+  const [orders, statuses] = await Promise.all([
+    db.order.findMany({ where: { deleted: false, OR: or.length ? or : [{ id: o.id }] }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100, include: { items: { orderBy: { id: 'asc' }, select: { name: true, quantity: true, mode: true } } } }),
+    db.orderStatus.findMany(),
+  ]);
+  const u = o.user || (email ? await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } }) : null);
+  const paid = orders.filter((x) => x.paymentStatus === 'completed' && !x.isTest);
+  const sum = paid.reduce((a, x) => a + Number(x.total), 0);
+  const MODE_HE: Record<string, string> = { digital: 'הורדה', physical: 'פיזי', both: 'פיזי + הורדה', link: 'פיזי', checkout: 'פיזי' };
+  const addr = [[o.address, o.houseNumber].filter(Boolean).join(' '), o.apartment ? `דירה ${o.apartment}` : '', o.floor ? `קומה ${o.floor}` : '', o.city, o.zip, o.country && o.country !== 'ישראל' ? o.country : ''].filter(Boolean).join(', ');
+  const row = (k: string, v: string) => v ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
+  const tel = o.phone ? `<a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>` : '';
+  const wa = phone ? ` <a class="ms-2" target="_blank" rel="noopener" href="https://wa.me/${phone.startsWith('0') ? '972' + phone.slice(1) : phone}">וואטסאפ</a>` : '';
+  const details = `<table class="cust-tbl">${row('שם', esc(`${o.firstName} ${o.lastName}`.trim()))}${row('מייל', email ? `<a href="mailto:${esc(email)}" dir="ltr">${esc(email)}</a>` : '')}${row('טלפון', tel + wa)}${row('כתובת', esc(addr))}${u ? row('חשבון באתר', `<a href="${A('user', 'edit_user', { id: u.id })}">כרטיס משתמש #${u.id}</a> · ${esc(USER_TYPES.find(([k]) => k === u.type)?.[1] || String(u.type))} · נרשם ${dt(u.createdAt, false)}${u.lastSeen ? ` · פעיל לאחרונה ${dt(u.lastSeen, false)}` : ''}${u.note ? `<div class="small text-muted mt-1">הערה: ${esc(u.note)}</div>` : ''}`) : row('חשבון באתר', 'רכישה כאורח (ללא חשבון)')}</table>`;
+  const stats = `<div class="cust-stats"><div><b>${orders.length}</b><span>הזמנות</span></div><div><b>${paid.length}</b><span>שולמו</span></div><div><b>${shekel(sum)}</b><span>סה"כ ששולם</span></div><div><b>${orders.length ? dt(orders[orders.length - 1].createdAt, false) : ''}</b><span>הזמנה ראשונה</span></div></div>`;
+  const list = `<div class="cust-orders">${orders.map((x) => `<div class="cust-ord${x.id === o.id ? ' cur' : ''}"><div class="cust-ord-h"><a href="${A('orders', 'view', { id: x.id })}"><b>#${esc(x.orderNumber || String(x.id))}</b></a>${x.id === o.id ? ' <small>(ההזמנה הזו)</small>' : ''}${x.isTest ? ' ' + badge('בדיקה', 'info') : ''}<span>${dt(x.createdAt)}</span><span class="ms-auto"><b>${shekel(x.total)}</b></span>${badge(payLabel(x.paymentStatus), payColor[x.paymentStatus] || 'secondary')}${(() => { const st = statuses.find((t) => t.id === x.userStatusId)?.title; return st ? `<span class="cust-st">${esc(st)}</span>` : ''; })()}</div><ul>${x.items.map((i) => `<li><span class="ord-pop-q">${i.quantity}×</span> ${esc(i.name)}${MODE_HE[i.mode] ? ` <small>(${MODE_HE[i.mode]})</small>` : ''}</li>`).join('') || '<li>אין מוצרים</li>'}</ul></div>`).join('')}</div>`;
+  return { status: 'success', message: '', html: `<h5 class="cust-title">${esc(`${o.firstName} ${o.lastName}`.trim() || email || 'לקוח')}</h5>${details}${stats}<h6 class="cust-sub">כל ההזמנות${orders.length >= 100 ? ' (100 האחרונות)' : ''}</h6>${list}` };
 }

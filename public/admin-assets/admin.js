@@ -393,6 +393,23 @@ document.addEventListener('click', function (e) {
   }
 });
 
+/* orders list: click the customer's name → his details + all his orders (owner 2026-12-21) */
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('[data-customer]');
+  var box = document.getElementById('custModal');
+  if (!a) { if (box && (e.target === box || (e.target.closest && e.target.closest('[data-cust-close]')))) box.remove(); return; }
+  e.preventDefault(); e.stopPropagation();
+  if (box) box.remove();
+  box = document.createElement('div'); box.id = 'custModal'; box.className = 'cust-modal';
+  box.innerHTML = '<div class="cust-dlg" role="dialog" aria-modal="true"><button type="button" class="cust-x" data-cust-close aria-label="סגירה">×</button><div class="cust-body">טוען…</div></div>';
+  document.body.appendChild(box);
+  fetch('/admin/adminAjax/orders/customer/' + a.getAttribute('data-customer'), { method: 'POST', credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { var b = box.querySelector('.cust-body'); if (d.status === 'success') b.innerHTML = d.html; else b.textContent = d.message || 'שגיאה'; })
+    .catch(function () { box.querySelector('.cust-body').textContent = 'שגיאה בטעינה'; });
+}, true);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var b = document.getElementById('custModal'); if (b) b.remove(); } });
+
 /* orders list: hover a row → the products in that order (owner 2026-12-20) */
 (function () {
   var pop = null, cur = null;
