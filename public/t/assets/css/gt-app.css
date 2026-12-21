@@ -643,3 +643,11 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
 .gt-ship-info{margin:0 16px 14px;padding:10px 14px;border-radius:10px;background:#fff;border:1px dashed #d6dbe0;font-size:14px;line-height:1.55;color:#4b5563}
 .gt-ship-info p{margin:0 0 3px}.gt-ship-info p:last-child{margin:0}.gt-ship-info .fa{display:none}
 @media (max-width:575px){.gt-ship-row{padding:12px;gap:10px}.gt-ship-ico{flex-basis:34px;width:34px;height:34px}.gt-ship-name{font-size:15px}.gt-ship-price{font-size:16px}}
+
+/* "חדש" label (2026-12-21): always above the cover (the cover's drop-shadow filter painted over it) + a light sweep */
+.shop-badge { z-index: 3; overflow: hidden; isolation: isolate; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.shop-badge::after { content: ""; position: absolute; top: -50%; bottom: -50%; left: -60%; width: 45%; z-index: -1;
+  background: linear-gradient(100deg, transparent 0%, rgba(255,255,255,.85) 50%, transparent 100%);
+  transform: skewX(-20deg); animation: gtBadgeShine 2.8s ease-in-out infinite; pointer-events: none; }
+@keyframes gtBadgeShine { 0% { left: -60%; } 55%, 100% { left: 130%; } }
+@media (prefers-reduced-motion: reduce) { .shop-badge::after { animation: none; display: none; } }
