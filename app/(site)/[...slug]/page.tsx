@@ -46,6 +46,14 @@ async function resolve(slug: string[]) {
   }
   const red = await db.redirect.findFirst({ where: { OR: [{ from: path }, { from: encodeURI(path) }] } });
   if (red) return { kind: 'redirect' as const, path, to: red.to };
+  // legacy login address (/home/login?redirect=...) → our login page
+  if (parts[0] === 'home' && parts[1] === 'login') return { kind: 'redirect' as const, path, to: '/login' };
+  // an old product address under another category (or none): same product name, unique match → 301 to its address
+  const last = parts[parts.length - 1];
+  if (last && !last.includes('.') && last.length > 3) {
+    const hits = await db.product.findMany({ where: { status: 1, urlPath: { endsWith: '/' + last } }, select: { urlPath: true }, take: 2 });
+    if (hits.length === 1 && hits[0].urlPath !== path) return { kind: 'redirect' as const, path, to: hits[0].urlPath };
+  }
   return null;
 }
 
