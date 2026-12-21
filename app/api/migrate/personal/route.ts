@@ -41,6 +41,16 @@ export async function POST(req: Request) {
     }
     return json(req, { products: out });
   }
+  if (kind === 'productCategory') { // owner-requested: add a product to more categories: [{productId, categoryId}] (adds only, never removes)
+    const out: any[] = [];
+    for (const r of recs) {
+      const productId = +r.productId, categoryId = +r.categoryId;
+      if (!(await db.category.findUnique({ where: { id: categoryId }, select: { id: true } }))) { out.push({ productId, categoryId, error: 'unknown category' }); continue; }
+      const x = await db.productCategory.upsert({ where: { productId_categoryId: { productId, categoryId } }, update: {}, create: { productId, categoryId } }).then(() => ({ productId, categoryId, ok: true })).catch((e: any) => ({ productId, categoryId, error: String(e.message).slice(0, 80) }));
+      out.push(x);
+    }
+    return json(req, { rows: out });
+  }
   if (kind === 'supplierOrder') { // owner-requested order on an artist page: [{supplierId, productId, pinned?, sort?}]
     const out: any[] = [];
     for (const r of recs) { const data: any = {}; if ('pinned' in r) data.pinned = !!r.pinned; if ('sort' in r) data.sort = Math.trunc(Number(r.sort) || 0);
