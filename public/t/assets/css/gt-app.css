@@ -651,3 +651,13 @@ body:has(.cart-sticky) .gt-wa { bottom: calc(86px + env(safe-area-inset-bottom))
   transform: skewX(-20deg); animation: gtBadgeShine 2.8s ease-in-out infinite; pointer-events: none; }
 @keyframes gtBadgeShine { 0% { left: -60%; } 55%, 100% { left: 130%; } }
 @media (prefers-reduced-motion: reduce) { .shop-badge::after { animation: none; display: none; } }
+
+/* album cards (2026-12-21): the round buttons moved off the cover to a row under it, beside the price */
+.album-info { flex-grow: 1; }
+.album-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+.album-acts { display: flex; gap: 6px; flex: 0 0 auto; }
+.album-acts .album-cart, .album-acts .album-eye { position: static !important; inset: auto !important; width: 38px !important; height: 38px !important; border-radius: 50%; border: 1px solid #e3e5e8 !important; background: #f5f6f7 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; color: #3d3d3d; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.album-acts .album-cart:hover, .album-acts .album-eye:hover, .album-acts .album-cart:focus-visible, .album-acts .album-eye:focus-visible { background: #cadb2d !important; border-color: #cadb2d !important; color: #2a2b2c; }
+.album-acts .album-cart.added { background: #cadb2d !important; border-color: #cadb2d !important; }
+.album-acts svg { width: 18px; height: 18px; }
+@media (max-width: 575px) { .album-acts .album-cart, .album-acts .album-eye { width: 34px !important; height: 34px !important; } .album-acts svg { width: 16px; height: 16px; } .album-acts { gap: 5px; } }
