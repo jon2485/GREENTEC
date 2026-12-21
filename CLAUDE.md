@@ -131,6 +131,9 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   supplier user linked to the same artist's other products (`data-set-vendor`).
 - Album samples uploaded from the admin (bucket key `products/{id}/sample/{file}`) are played from `/media/sample/{id}/{file}`
   (`sampleUrl()` in `lib/mediaProxy.ts`, byte ranges for iPhone); only that folder is public, never the album file.
+- "לא להציג לאמן" (owner 2026-12-21): a tick per line in admin order → מוצרים (`OrderItem.vendorHidden`, saved at once via
+  `orders/vendor_hide`). A ticked line is left out of the supplier's personal area, the user card → הזמנות ספק and
+  דו"חות → קבצים דיגיטליים (`vendorSalesWhere`, `digitalSales`).
 - TODO after the orders are imported: copy the legacy "סטטוס" ticks (legacy user card → הזמנות ספק, read-only) to `supplierStatus`.
 - Hydration gate also holds `self.__next_f` (page data) until DOMContentLoaded – robust when a cached chunk runs early.
 

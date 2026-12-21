@@ -197,6 +197,16 @@ document.addEventListener('change', function (e) {
     .catch(function () { cb.checked = false; alert('שגיאה בשמירה'); });
 });
 
+// order lines: "לא להציג לאמן" – saved at once (left out of the artist report and the supplier's personal area)
+document.addEventListener('change', function (e) {
+  var cb = e.target.closest('[data-vendor-hide]'); if (!cb) return;
+  var fd = new FormData(); fd.append('item_id', cb.getAttribute('data-vendor-hide')); fd.append('on', cb.checked ? '1' : '0');
+  cb.disabled = true;
+  fetch('/admin/adminAjax/orders/vendor_hide', { method: 'POST', body: fd, credentials: 'same-origin' })
+    .then(function (r) { return r.json(); }).then(function (d) { cb.disabled = false; if (d.status !== 'success') { cb.checked = !cb.checked; alert(d.message || 'שגיאה'); } })
+    .catch(function () { cb.disabled = false; cb.checked = !cb.checked; alert('שגיאה בשמירה'); });
+});
+
 // ---- shell: desktop = compact sidebar (remembered), phone/tablet = off-canvas drawer with backdrop, Esc and swipe to close ----
 function admSide(open) {
   var sh = document.getElementById('admShell'); if (!sh) return;

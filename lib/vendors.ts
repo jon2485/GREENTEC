@@ -14,7 +14,7 @@ export function vendorSalesWhere(userId: number, q: { from?: string; to?: string
   const paid: any = {}; if (q.from) paid.gte = israelDay(q.from); if (q.to) paid.lte = israelDay(q.to, true);
   // test orders count only on the staging site (so a test purchase there shows up for the rights holder); never in production
   const test = process.env.STAGING === '1' ? {} : { isTest: false };
-  return { product: { vendorUserId: userId }, order: { paymentStatus: 'completed', deleted: false, ...test, ...(q.from || q.to ? { paidAt: paid } : {}) } } as const;
+  return { vendorHidden: false, product: { vendorUserId: userId }, order: { paymentStatus: 'completed', deleted: false, ...test, ...(q.from || q.to ? { paidAt: paid } : {}) } } as const;
 }
 export async function vendorSales(userId: number, q: { from?: string; to?: string; page?: number; per?: number } = {}) {
   const where = vendorSalesWhere(userId, q);

@@ -376,6 +376,7 @@ model OrderItem {
   legacyItemId   Int?    // the order line id in the legacy system (itemId) – keys the legacy "שולם לספק" ticks
   lineStatus     String  @default("") // the legacy line status text
   modeLocked     Boolean @default(false) // mode confirmed (legacy supplier view / admin) – a re-import keeps it
+  vendorHidden   Boolean @default(false) // admin tick in the order lines: left out of the artist report and the supplier's personal area
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product     Product? @relation(fields: [productId], references: [id])
   @@index([legacyItemId])
