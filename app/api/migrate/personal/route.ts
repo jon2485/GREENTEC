@@ -34,6 +34,8 @@ export async function POST(req: Request) {
         robots: 'all', vendorLegacyId: num(r.vendorLegacyId),
         categories: { create: (r.categories || []).map((c: any) => ({ categoryId: +c })) },
         suppliers: { create: (r.suppliers || []).map((c: any) => ({ supplierId: +c })) },
+        shortContent: String(r.shortContent || ''),
+        images: { create: (r.images || []).map((u: any, i: number) => ({ url: String(u), sort: i })) },
       } as any });
       out.push({ id, created: true });
     }

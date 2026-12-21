@@ -13,7 +13,9 @@ export async function POST(req: Request) {
   if (!storageReady()) return json(req, { error: 'bucket not configured' }, 503);
   const productId = Number(b.productId); const size = Number(b.size || 0); const type = String(b.contentType || 'application/octet-stream');
   if (!productId || !(await db.product.findUnique({ where: { id: productId }, select: { id: true } }))) return json(req, { error: 'unknown product' }, 404);
-  const key = `products/${productId}/${safeName(b.filename)}`;
+  // media: true → a public product image (bucket media/…, served at /media/products/{id}/{file}); otherwise a private product file
+  const key = b.media ? `media/products/${productId}/${safeName(b.filename)}` : `products/${productId}/${safeName(b.filename)}`;
+  if (b.media && !/^image\/(jpeg|png|webp)$/.test(type)) return json(req, { error: 'images only' }, 400);
   if (size > 64 * MB) {
     const partSize = Math.max(16 * MB, Math.ceil(size / 9000 / MB) * MB);
     const parts = Math.ceil(size / partSize);
