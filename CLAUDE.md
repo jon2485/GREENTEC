@@ -134,6 +134,8 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - "לא להציג לאמן" (owner 2026-12-21): a tick per line in admin order → מוצרים (`OrderItem.vendorHidden`, saved at once via
   `orders/vendor_hide`). A ticked line is left out of the supplier's personal area, the user card → הזמנות ספק and
   דו"חות → קבצים דיגיטליים (`vendorSalesWhere`, `digitalSales`).
+- "המלאי אזל" (owner 2026-12-21): `completeOrder` marks a line `OrderItem.stockOut` when its stock decrement leaves the product at 0;
+  the admin order shows a red alert above the tabs + a badge on the line, the orders list a badge next to the order number.
 - TODO after the orders are imported: copy the legacy "סטטוס" ticks (legacy user card → הזמנות ספק, read-only) to `supplierStatus`.
 - Hydration gate also holds `self.__next_f` (page data) until DOMContentLoaded – robust when a cached chunk runs early.
 

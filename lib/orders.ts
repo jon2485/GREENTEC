@@ -9,7 +9,11 @@ export async function completeOrder(orderId: number, reference = '', payCard = '
   if (!first.count) { await grantForOrder(o.id); return o; } // already paid: no second stock decrement / coupon use
   if (o.couponCode) await db.coupon.update({ where: { code: o.couponCode }, data: { used: { increment: 1 } } }).catch(() => {});
   await grantForOrder(o.id);
-  for (const i of o.items) if (i.productId && i.mode !== 'digital' && i.mode !== 'link') await db.$executeRaw`UPDATE "Product" SET "quantity" = GREATEST("quantity" - ${i.quantity}, 0) WHERE "id" = ${i.productId} AND "quantity" IS NOT NULL`;
+  // take the stock; a line whose purchase leaves the product at 0 is marked, so the admin order shows "המלאי אזל"
+  for (const i of o.items) if (i.productId && i.mode !== 'digital' && i.mode !== 'link') {
+    const left = await db.$queryRaw<{ quantity: number }[]>`UPDATE "Product" SET "quantity" = GREATEST("quantity" - ${i.quantity}, 0) WHERE "id" = ${i.productId} AND "quantity" IS NOT NULL AND "quantity" > 0 RETURNING "quantity"`;
+    if (left.length && left[0].quantity === 0) await db.orderItem.update({ where: { id: i.id }, data: { stockOut: true } });
+  }
   // a download-only order is done once paid (as on the legacy site: "הרכישה הדיגיטלית הושלמה!"); shipped orders keep their status
   const items = await db.orderItem.findMany({ where: { orderId: o.id }, select: { mode: true, product: { select: { onlyDigital: true } } } });
   if (items.length && items.every((i) => i.mode === 'digital' || (!!i.product?.onlyDigital && i.mode !== 'both' && i.mode !== 'link' && i.mode !== 'checkout'))) {
