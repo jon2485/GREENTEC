@@ -1,3 +1,4 @@
+import { logLogin } from '@/lib/activity';
 import { publicOrigin } from '@/lib/origin';
 import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
@@ -16,6 +17,6 @@ export async function POST(req: Request) {
     db.user.update({ where: { id: r.userId }, data: { passwordHash: hashPassword(pw), lastSeen: new Date() } }),
     db.passwordReset.update({ where: { id: r.id }, data: { usedAt: new Date() } }),
   ]);
-  await setSession(r.userId);
+  await setSession(r.userId); await logLogin(r.userId);
   return NextResponse.redirect(new URL('/account?tab=downloads&pwset=1', publicOrigin(req)), 303);
 }

@@ -1,3 +1,4 @@
+import { logLogin } from '@/lib/activity';
 import { publicOrigin } from '@/lib/origin';
 // Back from Google: check state, exchange the code, verify the ID token with Google, then log in by e-mail
 // (an existing customer – also one imported from the old site without a password – or a new account).
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
     let u = await db.user.findUnique({ where: { email } });
     if (u && !u.active) return fail(req);
     if (!u) u = await db.user.create({ data: { email, name: String(i.name || '').slice(0, 120), type: 0, passwordHash: '' } });
-    await setSession(u.id); await db.user.update({ where: { id: u.id }, data: { lastSeen: new Date() } });
+    await setSession(u.id); await db.user.update({ where: { id: u.id }, data: { lastSeen: new Date() } }); await logLogin(u.id);
     return NextResponse.redirect(new URL(next && /^\/(?![\/\\])/.test(next) ? next : '/account', publicOrigin(req)), 303);
   } catch (e) { console.error('google login', String(e).slice(0, 200)); return fail(req); }
 }

@@ -276,6 +276,7 @@ model User {
   credits      Credit[]
   wishes       Wishlist[]
   resets       PasswordReset[]
+  activity     UserActivity[]
   @@index([legacyId])
 }
 
@@ -666,4 +667,15 @@ model ProductStatDay {
   wishes    Int    @default(0)
   @@id([productId, day])
   @@index([day])
+}
+
+// supplier activity for the admin dashboard (owner 2026-12-21): when a supplier logged in and when he opened "רכישות למוצרים שלי"
+model UserActivity {
+  id     Int      @id @default(autoincrement())
+  userId Int
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind   String   // login | visit (personal area) | sales ("רכישות למוצרים שלי")
+  at     DateTime @default(now())
+  @@index([userId, at])
+  @@index([at])
 }

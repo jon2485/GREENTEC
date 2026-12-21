@@ -136,6 +136,8 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   דו"חות → קבצים דיגיטליים (`vendorSalesWhere`, `digitalSales`).
 - "המלאי אזל" (owner 2026-12-21): `completeOrder` marks a line `OrderItem.stockOut` when its stock decrement leaves the product at 0;
   the admin order shows a red alert above the tabs + a badge on the line, the orders list a badge next to the order number.
+- Supplier activity (owner 2026-12-21): `UserActivity` rows (login / visit of /account / sales = "רכישות למוצרים שלי", `lib/activity.ts`,
+  suppliers only, throttled). Admin dashboard card "הספקים – כניסות וצפייה במכירות" (`vendorActivityCard` in `lib/admin/content.ts`).
 - TODO after the orders are imported: copy the legacy "סטטוס" ticks (legacy user card → הזמנות ספק, read-only) to `supplierStatus`.
 - Hydration gate also holds `self.__next_f` (page data) until DOMContentLoaded – robust when a cached chunk runs early.
 

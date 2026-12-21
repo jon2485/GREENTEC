@@ -1,3 +1,4 @@
+import { logActivity } from '@/lib/activity';
 import { trackingHref } from '@/lib/orderMail';
 import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
@@ -25,6 +26,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     db.orderStatus.findMany(),
   ]);
   const vendor = await hasVendorProducts(u.id);
+  if (vendor) await logActivity(u.id, 'visit', 30); // a supplier who stays logged in still shows when he came
   const tabs = [['details', 'פרטים אישיים'], ['password', 'שינוי ססמא'], ['downloads', 'ההורדות שלי'], ['orders', 'הזמנות'], ['wishlist', 'רשימת משאלות'], ...(vendor ? [['sales', 'רכישות למוצרים שלי']] : [])];
   const nav = `<ul class="nav nav-tabs" role="tablist">${tabs.map(([k, l]) => `<li class="nav-item" role="presentation"><a class="nav-link${tab === k ? ' active' : ''}" href="/account?tab=${k}"><span>${l}</span></a></li>`).join('')}</ul>`;
   const card = (t: string, b: string) => `<div class="card custom-card"><div class="card-body"><h5 class="card-title">${t}</h5>${b}</div></div>`;
@@ -47,6 +49,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   }
   // "משתמש ספק" (as on greentec.co.il → /user/profile → רכישות למוצרים שלי): every paid purchase of the products linked to him
   if (tab === 'sales' && vendor) {
+    await logActivity(u.id, 'sales', 15);
     // owner 2026-12-07: one plain list, scrolling only – no date filter, no paging, no totals (as on the legacy site)
     const vs = await vendorSales(u.id, { page: 1, per: 1_000_000 });
     pane = card('רכישות למוצרים שלי', (vs.items.length ? `<div class="table-responsive"><table class="table align-middle text-center font-heebo gt-sales"><thead><tr><th>מספר הזמנה</th><th>תאריך הזמנה</th><th>המוצר</th><th>כמות</th><th>מחיר</th></tr></thead><tbody>${vs.items.map((it) => `<tr><td data-label="מספר הזמנה"><span dir="ltr">${esc(it.order.orderNumber || String(it.order.id))}</span></td><td data-label="תאריך הזמנה"><span dir="ltr">${dmyhm(it.order.paidAt || it.order.createdAt)}</span></td><td data-label="המוצר" class="text-start">${esc(it.name)}${it.mode === 'digital' ? '<br>[מוצר דיגיטלי]' : ''}${it.order.isTest ? '<br><small>[הזמנת בדיקה]</small>' : ''}</td><td data-label="כמות">${it.quantity}</td><td data-label="מחיר">${Number(it.price)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-center">אין רכישות.</p>'));

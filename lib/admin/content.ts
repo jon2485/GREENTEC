@@ -2,6 +2,7 @@
 import { db } from '@/lib/db';
 import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, fImage, badge, dt, shekel, tabs as tabsHtml, type Opt } from './ui';
 import { catOpts } from './products';
+import { vendorSalesWhere } from '@/lib/vendors';
 import { parseGaEvents, serializeGaEvents, GA_TYPES, type GaEvent } from '@/lib/gaEvents';
 import { HOME_DEFAULTS, type HomeDesign, TOPBAR_DEFAULT } from '@/lib/homeDesign';
 
@@ -155,6 +156,33 @@ export async function calendarDelete(id: string) {
   await jset('admin_calendar', (await jget<CalEvent[]>('admin_calendar', [])).filter((e) => e.id !== id));
   return { status: 'success' as const, message: 'הוסר', reload: true };
 }
+// dashboard card (owner 2026-12-21): which suppliers came to the site and when they looked at their sales
+async function vendorActivityCard() {
+  const since = new Date(Date.now() - 30 * 864e5);
+  const ids = (await db.product.findMany({ where: { vendorUserId: { not: null } }, distinct: ['vendorUserId'], select: { vendorUserId: true } })).map((p) => p.vendorUserId as number);
+  if (!ids.length) return '';
+  const [users, last, views30, recent] = await Promise.all([
+    db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, lastSeen: true } }),
+    db.userActivity.groupBy({ by: ['userId', 'kind'], where: { userId: { in: ids } }, _max: { at: true } }),
+    db.userActivity.groupBy({ by: ['userId'], where: { userId: { in: ids }, kind: 'sales', at: { gte: since } }, _count: { _all: true } }),
+    db.userActivity.findMany({ where: { userId: { in: ids } }, orderBy: { at: 'desc' }, take: 15 }),
+  ]);
+  const at = (id: number, kind: string) => last.find((l) => l.userId === id && l.kind === kind)?._max.at || null;
+  const rows = await Promise.all(users.map(async (u) => {
+    const login = [u.lastSeen, at(u.id, 'login'), at(u.id, 'visit'), at(u.id, 'sales')].filter(Boolean).sort((a, b) => +b! - +a!)[0] || null;
+    const sales = at(u.id, 'sales');
+    const unseen = sales ? await db.orderItem.count({ where: { ...(vendorSalesWhere(u.id) as any), order: { ...(vendorSalesWhere(u.id) as any).order, paidAt: { gt: sales } } } }) : null;
+    return { u, login, sales, views: views30.find((v) => v.userId === u.id)?._count._all || 0, unseen };
+  }));
+  rows.sort((a, b) => (+(b.sales || 0) - +(a.sales || 0)) || (+(b.login || 0) - +(a.login || 0)));
+  const name = (u: { id: number; name: string; email: string }) => `<a href="${A('user', 'edit_user', { id: u.id })}#supplier">${esc(u.name || u.email)}</a>`;
+  const ago = (d: Date | null) => { if (!d) return '<span class="text-muted">אף פעם</span>'; const days = Math.floor((Date.now() - +d) / 864e5); return `${dt(d)}${days === 0 ? ' ' + badge('היום', 'success') : days <= 7 ? ` <small class="text-muted">(לפני ${days} ימים)</small>` : ''}`; };
+  const t = table(['ספק', 'כניסה אחרונה לאתר', 'צפייה אחרונה במכירות', 'צפיות ב־30 יום', 'מכירות שעוד לא ראה'], rows.map((r) => [name(r.u), ago(r.login), ago(r.sales), String(r.views), r.unseen == null ? '<span class="text-muted">–</span>' : r.unseen ? badge(r.unseen.toLocaleString('he-IL'), 'warning') : '0']));
+  const KIND: Record<string, string> = { login: 'התחבר לאתר', visit: 'נכנס לאזור האישי', sales: 'צפה ב"רכישות למוצרים שלי"' };
+  const feed = recent.length ? `<ul class="list-unstyled m-0">${recent.map((e) => { const u = users.find((x) => x.id === e.userId); return `<li class="py-1 border-bottom"><span class="text-muted small">${dt(e.at)}</span> · ${u ? name(u) : '#' + e.userId} – ${KIND[e.kind] || e.kind}</li>`; }).join('')}</ul>` : '<p class="text-muted m-0">עוד לא נרשמה פעילות של ספקים. הרישום התחיל ב־21.12.2026.</p>';
+  return card('הספקים – כניסות וצפייה במכירות', tabsHtml('vact', [['vlist', 'לפי ספק', t + '<p class="small text-muted mt-2 mb-0">"כניסה אחרונה" כוללת גם ספק שנשאר מחובר ופתח את האזור האישי. "מכירות שעוד לא ראה" = רכישות ששולמו אחרי הצפייה האחרונה שלו.</p>'], ['vfeed', 'פעילות אחרונה', feed]]));
+}
+
 export async function dashboard(user?: { id: number }, sp: Record<string, string> = {}) {
   const since = new Date(Date.now() - 30 * 864e5);
   const [products, digital, missing, orders30, paid30, users, finished, paidList, recent, events] = await Promise.all([
@@ -207,6 +235,7 @@ export async function dashboard(user?: { id: number }, sp: Record<string, string
   const todayRev = Number(paidToday._sum.total || 0);
   return `<div class="row g-3 mb-4">${tile(ordToday.toLocaleString('he-IL'), 'הזמנות היום', A('orders', 'manage', { from: dayKey(new Date()) }), 'basket-loaded', avgOrders ? (ordToday / avgOrders) * 50 : 0, 'lime')}${tile(shekel(todayRev) || '₪0', `הכנסות היום · ${paidToday._count} שולמו`, A('orders', 'manage', { ps: 'completed', from: dayKey(new Date()) }), 'wallet', avgRev ? (todayRev / avgRev) * 50 : 0, 'blue')}${tile(pending.toLocaleString('he-IL'), 'ממתינות לתשלום (30 יום)', A('orders', 'manage', { ps: 'pending' }), 'clock', pending30 ? (pending / pending30) * 100 : 0, 'yellow')}${tile(dlToday.toLocaleString('he-IL'), 'הורדות היום', A('ProductsDigitalDownloads', 'pdd_statistics'), 'cloud-download', avgDl ? (dlToday / avgDl) * 50 : 0, 'purple')}</div>
 <div class="row g-3 mb-4">${tile(shekel(paid30._sum.total || 0), 'מחזור ששולם ב־30 יום', A('orders', 'statistics'), 'graph', 100, 'lime')}${tile(orders30.toLocaleString('he-IL'), 'הזמנות ב־30 יום', A('orders', 'manage'), 'list', 100, 'blue')}${tile(outStock.toLocaleString('he-IL'), 'אזלו מהמלאי', A('products', 'inventory'), 'exclamation', tracked ? (outStock / tracked) * 100 : 0, 'red')}${tile(products.toLocaleString('he-IL'), `מוצרים מפורסמים · ${users.toLocaleString('he-IL')} משתמשים`, A('products', 'manage'), 'bag', 100, 'teal')}</div>` +
+    (await vendorActivityCard()) +
     card('', tabsHtml('dash', [['revenue', 'הכנסות בחודש האחרון', chart], ['finished', 'הזמנות אחרונות שהסתיימו', finishedT], ['recent', 'נצפו לאחרונה', recentT]])) +
     card('לוח שנה', calendar) +
     card('קבצים דיגיטליים', `<p class="mb-1">מוצרים עם קובץ דיגיטלי: <b>${digital.toLocaleString('he-IL')}</b></p><p class="mb-0">מוצרים עם מחיר הורדה בלי קובץ: <b>${missing.toLocaleString('he-IL')}</b> ${btn(A('products', 'manage', { digital: '0' }), 'הצגה', 'btn-light')}</p>`);
