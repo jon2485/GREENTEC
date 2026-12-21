@@ -186,3 +186,20 @@ document.addEventListener('click', function (e) {
   fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: +b.getAttribute('data-gt-offer'), mode: 'checkout' }) })
     .then(function () { location.reload(); }).catch(function () { b.disabled = false; });
 });
+
+/* checkout: changing the shipping method or the country updates the methods and the totals in place –
+   no page reload, so the page does not jump to the top and what the customer typed stays (owner 2026-12-21) */
+window.gtCheckoutGo = function (q, el) {
+  var url = location.pathname + (String(q || '').charAt(0) === '?' ? q : '?' + (q || ''));
+  if (el) { var all = document.querySelectorAll('.gt-ship'); for (var i = 0; i < all.length; i++) all[i].classList.remove('is-sel'); var c = el.closest('.gt-ship'); if (c) c.classList.add('is-sel'); }
+  var sum = document.querySelector('.card-summary'); if (sum) sum.style.opacity = '.55';
+  fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (html) {
+    var d = new DOMParser().parseFromString(html, 'text/html');
+    var nb = d.getElementById('gtShipBox'), ob = document.getElementById('gtShipBox');
+    var ns = d.querySelector('.card-summary'), os = document.querySelector('.card-summary');
+    if (!ns || !os) throw 0;
+    if (nb && ob) ob.replaceWith(nb); else if (nb || ob) throw 0;
+    os.replaceWith(ns);
+    history.replaceState(null, '', url);
+  }).catch(function () { location.href = url; });
+};
