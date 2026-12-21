@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { T } from '@/lib/tpl';
-import { latestIn } from '@/lib/catalog';
+import { latestIn, withDescendants } from '@/lib/catalog';
 import { albumCard, movieTile, carouselCell, articleCell, href } from '@/lib/render';
 import { getHomeDesign, applySection, heroCells } from '@/lib/homeDesign';
 import { ldScript, organization, website, SITE, LOGO } from '@/lib/seo';
@@ -17,19 +17,17 @@ export const metadata = {
   twitter: { card: 'summary', site: '@Greentec8' },
 };
 
-// "האלבומים הנמכרים ביותר": the albums sold most in the last 90 days (paid orders), topped up from the last year and
-// then all time, so the 3D wall always shows real, current best sellers
+// "האלבומים הנמכרים ביותר" wall (owner 2026-12-21): the newest music albums – category "אלבומים חדשים" first, then the rest
+// of "מוזיקה יהודית" (without the deals / USB categories) – never holiday albums (חנוכה, פורים, פסח...)
+const HOLIDAY = /חנוכה|פורים|פסח|סוכות|שבועות|ראש[\s-]*השנה|יום[\s-]*כיפור|ימים[\s-]*נוראים|בעומר|בשבט|חגים|חג\s|ליל[\s-]*הסדר|הושענות|שמחת[\s-]*תורה|chanuk|hanuk|purim|pesach|passover|sukkos|succos|rosh[\s-]*hashana|yom[\s-]*kippur|holiday/i;
 let bestCache: { at: number; take: number; list: { id: number; name: string; urlPath: string; mainImage: string }[] } | null = null;
-async function bestSellingAlbums(take: number) {
-  if (bestCache && bestCache.take === take && Date.now() - bestCache.at < 3600e3) return bestCache.list; // once an hour
+async function newMusicAlbums(take: number) {
+  if (bestCache && bestCache.take === take && Date.now() - bestCache.at < 600e3) return bestCache.list; // every 10 minutes
   const out: { id: number; name: string; urlPath: string; mainImage: string }[] = [];
-  for (const days of [90, 365, 0]) {
-    const since = days ? new Date(Date.now() - days * 864e5) : undefined;
-    const rows = await db.orderItem.groupBy({ by: ['productId'], where: { productId: { not: null }, order: { paymentStatus: 'completed', deleted: false, isTest: false, ...(since ? { paidAt: { gte: since } } : {}) } }, _sum: { quantity: true }, orderBy: { _sum: { quantity: 'desc' } }, take: 200 });
-    const ids = rows.map((r) => r.productId as number).filter((id) => !out.some((o) => o.id === id));
-    if (!ids.length) continue;
-    const ps = await db.product.findMany({ where: { id: { in: ids }, status: 1, NOT: { mainImage: '' }, OR: [{ digitalPrice: { not: null } }, { bothPrice: { not: null } }] }, select: { id: true, name: true, urlPath: true, mainImage: true } });
-    for (const id of ids) { const p = ps.find((x) => x.id === id); if (p && out.length < take) out.push(p); }
+  const all = await withDescendants([56]);
+  for (const cats of [await withDescendants([57]), all.filter((c) => c !== 344 && c !== 347)]) {
+    const ps = await db.product.findMany({ where: { status: 1, NOT: { mainImage: '' }, id: { notIn: out.map((o) => o.id) }, categories: { some: { categoryId: { in: cats } } } }, orderBy: [{ sort: 'desc' }, { id: 'desc' }], take: take * 4, select: { id: true, name: true, urlPath: true, mainImage: true } });
+    for (const p of ps) if (out.length < take && !HOLIDAY.test(p.name + ' ' + p.urlPath)) out.push(p);
     if (out.length >= take) break;
   }
   bestCache = { at: Date.now(), take, list: out };
@@ -84,7 +82,7 @@ export default async function Home() {
     const a = html.indexOf('<!-- Albums Section Start -->'), b = html.indexOf('<!-- Albums Section End -->');
     if (a >= 0 && b > a) {
       const cell = /<div class="single-3d"><a[\s\S]*?<\/a><\/div>/g;
-      const best = await bestSellingAlbums((html.slice(a, b).match(cell) || []).length);
+      const best = await newMusicAlbums((html.slice(a, b).match(cell) || []).length);
       if (best.length) {
         let i = 0; const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         const sec = html.slice(a, b).replace(cell, () => { const p = best[i++]; return p ? `<div class="single-3d"><a href="${href(p)}"><img alt="${esc(p.name)}" class="rounded lazy" src="${esc(p.mainImage)}" style="display: inline-block;"></a></div>` : ''; });
