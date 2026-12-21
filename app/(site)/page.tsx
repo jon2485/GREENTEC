@@ -20,17 +20,20 @@ export const metadata = {
 // "האלבומים הנמכרים ביותר" wall (owner 2026-12-21): the newest music albums of the last two years – category "אלבומים חדשים" first, then the rest
 // of "מוזיקה יהודית" (without the deals / USB categories) – never holiday albums (חנוכה, פורים, פסח...)
 const HOLIDAY = /חנוכה|פורים|פסח|סוכות|שבועות|ראש[\s-]*השנה|יום[\s-]*כיפור|ימים[\s-]*נוראים|בעומר|בשבט|חגים|חג\s|ליל[\s-]*הסדר|הושענות|שמחת[\s-]*תורה|chanuk|hanuk|purim|pesach|passover|sukkos|succos|rosh[\s-]*hashana|yom[\s-]*kippur|holiday/i;
+const VIDEO = /וידאו|וידיאו|video|לצפיה|לצפייה|dvd/i; // albums only, not filmed shows
 let bestCache: { at: number; take: number; list: { id: number; name: string; urlPath: string; mainImage: string }[] } | null = null;
 async function newMusicAlbums(take: number) {
   if (bestCache && bestCache.take === take && Date.now() - bestCache.at < 600e3) return bestCache.list; // every 10 minutes
   const out: { id: number; name: string; urlPath: string; mainImage: string }[] = [];
-  // only the last ~2 years: products made on this site (id 20000+) by their real date; legacy products have no date,
-  // but ids grow with time – 8490+ were added from Jan 2025 on (from the image upload times in the legacy export)
-  const recent = { OR: [{ id: { gte: 20000 }, createdAt: { gte: new Date(Date.now() - 730 * 864e5) } }, { id: { gte: 8490, lt: 20000 } }] };
+  // only albums released in the last ~2 years: the product's "שנת יציאה" (releaseYear; the legacy list ends at 2023, which the
+  // legacy admin uses for every newer album too) – a product made on this site without a year counts by its real date (the catalog seed of 2026-11-23 has no real dates).
+  // The product number is NOT a date: old albums were added to the store recently too.
+  const year = new Date().getFullYear();
+  const recent = { OR: [{ releaseYear: { gte: Math.min(2023, year - 2) } }, { releaseYear: null, createdAt: { gte: new Date(Math.max(Date.now() - 730 * 864e5, Date.parse('2026-11-24'))) } }] };
   const all = await withDescendants([56]);
   for (const cats of [await withDescendants([57]), all.filter((c) => c !== 344 && c !== 347)]) {
     const ps = await db.product.findMany({ where: { status: 1, NOT: { mainImage: '' }, id: { notIn: out.map((o) => o.id) }, categories: { some: { categoryId: { in: cats } } }, ...recent }, orderBy: { id: 'desc' }, take: take * 4, select: { id: true, name: true, urlPath: true, mainImage: true } });
-    for (const p of ps) if (out.length < take && !HOLIDAY.test(p.name + ' ' + p.urlPath)) out.push(p);
+    for (const p of ps) if (out.length < take && !HOLIDAY.test(p.name + ' ' + p.urlPath) && !VIDEO.test(p.name)) out.push(p);
     if (out.length >= take) break;
   }
   bestCache = { at: Date.now(), take, list: out };
