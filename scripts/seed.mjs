@@ -40,7 +40,7 @@ async function main() {
     await syncShippingWeights();
     await syncCountries();
     await trashDeadProducts();
-    await sortRosengarten();
+    await sortRosengarten(); await rosengartenStockAndLabel();
     return;
   }
   const data = JSON.parse(gunzipSync(readFileSync(new URL('../data/greentec-seed.json.gz', import.meta.url))).toString('utf8'));
@@ -119,7 +119,7 @@ async function main() {
   }
   await ensureAdmin();
   await syncLegacyCatalog();
-  await syncHiddenProducts(); await syncHomeFlags(); await syncSupplierLinks(); await syncNames(); await syncVariants(); await syncPrices(); await syncPrices2(); await restorePrices3(); await syncStockLive(); await syncReleaseYear(); await syncGaEvents(); await syncVendorUsers(); await syncShippingWeights(); await syncCountries(); await trashDeadProducts(); await sortRosengarten();
+  await syncHiddenProducts(); await syncHomeFlags(); await syncSupplierLinks(); await syncNames(); await syncVariants(); await syncPrices(); await syncPrices2(); await restorePrices3(); await syncStockLive(); await syncReleaseYear(); await syncGaEvents(); await syncVendorUsers(); await syncShippingWeights(); await syncCountries(); await trashDeadProducts(); await sortRosengarten(); await rosengartenStockAndLabel();
   console.log('[seed] done:', products.length, 'products');
 }
 
@@ -433,6 +433,24 @@ async function sortRosengarten() {
     await db.setting.create({ data: { key: FLAG, value: new Date().toISOString() } });
     console.log(`[seed] supplier 263 order: ${n}/${order.length} products`);
   } catch (e) { console.error('sortRosengarten', String(e).slice(0, 160)); }
+}
+
+// Owner 2026-12-22: +2 in stock for the full Hebrew "הסכת" collection (8716, was sold out) and the "חדש" label on both
+// full ₪400 collections (8716 Hebrew, 8715 Yiddish). One transaction with its flag, so it can never run twice.
+async function rosengartenStockAndLabel() {
+  const FLAG = 'rosengarten_stock_label_v1';
+  if (await db.setting.findUnique({ where: { key: FLAG } })) return;
+  try {
+    const label = await db.label.findFirst({ where: { title: 'חדש', status: true }, orderBy: { id: 'asc' } });
+    if (!label) { console.error('rosengartenStockAndLabel: no active "חדש" label'); return; }
+    await db.$transaction([
+      db.setting.create({ data: { key: FLAG, value: new Date().toISOString() } }),
+      db.product.updateMany({ where: { id: 8716, quantity: { not: null } }, data: { quantity: { increment: 2 } } }),
+      db.productLabel.createMany({ data: [8716, 8715].map((productId) => ({ productId, labelId: label.id })), skipDuplicates: true }),
+    ]);
+    const p = await db.product.findMany({ where: { id: { in: [8715, 8716] } }, select: { id: true, quantity: true, labels: { select: { label: { select: { title: true } } } } } });
+    console.log('[seed] rosengarten stock + label: ' + p.map((x) => `${x.id} qty=${x.quantity} labels=${x.labels.map((l) => l.label.title).join('/')}`).join('; '));
+  } catch (e) { console.error('rosengartenStockAndLabel', String(e).slice(0, 160)); }
 }
 
 async function ensureAdmin() {
