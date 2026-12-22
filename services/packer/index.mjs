@@ -76,3 +76,4 @@ for (let i = 0; i < WORKERS; i++) worker();
 setInterval(() => cleanup().catch((e) => log('cleanup', e.message)), 15 * 60000); setTimeout(() => cleanup().catch(() => {}), 20000);
 process.on('SIGTERM', async () => { stopping = true; await Promise.race([Promise.allSettled(busy), wait(8000)]); process.exit(0); });
 log(`ready, ${WORKERS} workers`);
+if (process.env.PACK_CHECK) import('./check.mjs').then((m) => m.checkAll(db, process.env.PACK_CHECK, log)).catch((e) => log('check', e.message));
