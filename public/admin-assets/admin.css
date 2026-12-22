@@ -452,3 +452,19 @@ tr.dragging { opacity: .4; }
   .adm-tile-l { font-size: 13px; }
   .adm-tile-i { font-size: 24px; }
 }
+
+/* Owner 2026-12-22: the suppliers card (logins and sales views) – bolder and easier to read */
+.adm-vact .adm-table td { font-size: 15px; font-weight: 600; color: #1f2a3c; }
+.adm-vact .adm-table td:first-child a { font-size: 16px; font-weight: 800; color: #1f4f80; }
+.adm-vact .adm-table th { font-size: 14px; font-weight: 800; color: #1f2a3c; }
+.adm-vact .adm-table td .text-muted, .adm-vact .adm-table td small { color: #4e5e6a !important; font-weight: 600; }
+.adm-vact .vact-never { color: #c0392b; font-weight: 700; }
+.adm-vact .badge { font-size: 13px; font-weight: 700; padding: .35em .6em; }
+.adm-vact .vact-ev { padding: 9px 0; border-bottom: 1px solid #e3e7ed; font-size: 15px; font-weight: 600; color: #1f2a3c; }
+.adm-vact .vact-ev a { font-weight: 800; }
+.adm-vact .vact-when { color: #4e5e6a; font-weight: 700; font-size: 14px; }
+.adm-vact > p, .adm-vact p.small { color: #4e5e6a !important; font-size: 13px; }
+@media (max-width: 991.98px) {
+  .adm-vact .adm-table > tbody > tr { border: 1px solid #dfe4ea; border-right: 4px solid var(--teal); border-radius: 6px; background: #fff !important; }
+  .adm-vact .adm-table td::before { color: #4e5e6a !important; font-weight: 700 !important; }
+}

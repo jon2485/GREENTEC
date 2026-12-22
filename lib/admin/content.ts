@@ -176,11 +176,11 @@ async function vendorActivityCard() {
   }));
   rows.sort((a, b) => (+(b.sales || 0) - +(a.sales || 0)) || (+(b.login || 0) - +(a.login || 0)));
   const name = (u: { id: number; name: string; email: string }) => `<a href="${A('user', 'edit_user', { id: u.id })}#supplier">${esc(u.name || u.email)}</a>`;
-  const ago = (d: Date | null) => { if (!d) return '<span class="text-muted">אף פעם</span>'; const days = Math.floor((Date.now() - +d) / 864e5); return `${dt(d)}${days === 0 ? ' ' + badge('היום', 'success') : days <= 7 ? ` <small class="text-muted">(לפני ${days} ימים)</small>` : ''}`; };
+  const ago = (d: Date | null) => { if (!d) return '<span class="vact-never">אף פעם</span>'; const days = Math.floor((Date.now() - +d) / 864e5); return `${dt(d)}${days === 0 ? ' ' + badge('היום', 'success') : days <= 7 ? ` <small class="text-muted">(לפני ${days} ימים)</small>` : ''}`; };
   const t = table(['ספק', 'כניסה אחרונה לאתר', 'צפייה אחרונה במכירות', 'צפיות ב־30 יום', 'מכירות שעוד לא ראה'], rows.map((r) => [name(r.u), ago(r.login), ago(r.sales), String(r.views), r.unseen == null ? '<span class="text-muted">–</span>' : r.unseen ? badge(r.unseen.toLocaleString('he-IL'), 'warning') : '0']));
   const KIND: Record<string, string> = { login: 'התחבר לאתר', visit: 'נכנס לאזור האישי', sales: 'צפה ב"רכישות למוצרים שלי"' };
-  const feed = recent.length ? `<ul class="list-unstyled m-0">${recent.map((e) => { const u = users.find((x) => x.id === e.userId); return `<li class="py-1 border-bottom"><span class="text-muted small">${dt(e.at)}</span> · ${u ? name(u) : '#' + e.userId} – ${KIND[e.kind] || e.kind}</li>`; }).join('')}</ul>` : '<p class="text-muted m-0">עוד לא נרשמה פעילות של ספקים. הרישום התחיל ב־21.12.2026.</p>';
-  return card('הספקים – כניסות וצפייה במכירות', tabsHtml('vact', [['vlist', 'לפי ספק', t + '<p class="small text-muted mt-2 mb-0">"כניסה אחרונה" כוללת גם ספק שנשאר מחובר ופתח את האזור האישי. "מכירות שעוד לא ראה" = רכישות ששולמו אחרי הצפייה האחרונה שלו.</p>'], ['vfeed', 'פעילות אחרונה', feed]]));
+  const feed = recent.length ? `<ul class="list-unstyled m-0">${recent.map((e) => { const u = users.find((x) => x.id === e.userId); return `<li class="vact-ev"><span class="vact-when">${dt(e.at)}</span> · ${u ? name(u) : '#' + e.userId} – ${KIND[e.kind] || e.kind}</li>`; }).join('')}</ul>` : '<p class="text-muted m-0">עוד לא נרשמה פעילות של ספקים. הרישום התחיל ב־21.12.2026.</p>';
+  return card('הספקים – כניסות וצפייה במכירות', '<div class="adm-vact">' + tabsHtml('vact', [['vlist', 'לפי ספק', t + '<p class="small text-muted mt-2 mb-0">"כניסה אחרונה" כוללת גם ספק שנשאר מחובר ופתח את האזור האישי. "מכירות שעוד לא ראה" = רכישות ששולמו אחרי הצפייה האחרונה שלו.</p>'], ['vfeed', 'פעילות אחרונה', feed]]) + '</div>');
 }
 
 export async function dashboard(user?: { id: number }, sp: Record<string, string> = {}) {
