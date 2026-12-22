@@ -11,7 +11,7 @@ import { extractAlbum } from './extract.mjs';
 import { safeName, unique } from './names.mjs';
 import { Upload, fetchTo, remove, sizeOf, isMissing, sweepUploads } from './store.mjs';
 
-const WORKERS = Math.max(1, +(process.env.PACK_WORKERS || 2)), POLL = +(process.env.PACK_POLL_MS || 2000), KEEP_DAYS = 7, TRIES = 3;
+const WORKERS = Math.max(1, +(process.env.PACK_WORKERS || 2)), POLL = +(process.env.PACK_POLL_MS || 2000), KEEP_DAYS = 7, TRIES = 3, AHEAD = 3;
 const NOW = `(now() at time zone 'utc')`; // Prisma keeps UTC in "timestamp without time zone"
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: WORKERS + 2, idleTimeoutMillis: 30000 });
 db.on('error', (e) => console.error('[packer] db', e.message));
@@ -24,14 +24,15 @@ const CLAIM = `UPDATE "DownloadPack" SET status='building', attempts=attempts+1,
 
 export async function build(pack) {
   const t0 = Date.now(); const dir = await mkdtemp(join(tmpdir(), 'pack-')); const key = `packs/${pack.id}.zip`; const up = new Upload(key); const zip = new ZipStream(up.write);
-  const items = pack.items; const folders = new Set(); const missing = []; let marked = 0, songs = 0, files = 0; const closed = [];
+  const items = pack.items; const folders = new Set(); const missing = []; let marked = 0, songs = 0, files = 0; const closed = [], got = new Map();
   const beat = setInterval(() => db.query(`UPDATE "DownloadPack" SET heartbeat=${NOW} WHERE id=$1 AND status='building'`, [pack.id]).catch(() => {}), 30000);
   try {
     await up.start();
     for (const [i, it] of items.entries()) {
       if (stopping) throw Object.assign(new Error('restart'), { restart: true });
-      const src = join(dir, 'src'); const out = join(dir, 'out');
-      try { await fetchTo(it.k, src); } catch (e) { if (!isMissing(e)) throw e; missing.push(it.n); await db.query(`UPDATE "DownloadPack" SET done=$2, heartbeat=${NOW} WHERE id=$1`, [pack.id, i + 1]); continue; }
+      const src = join(dir, 'src' + i); const out = join(dir, 'out');
+      for (let n = i; n < Math.min(items.length, i + AHEAD); n++) if (!got.has(n)) { const f = fetchTo(items[n].k, join(dir, 'src' + n)); f.catch(() => {}); got.set(n, f); } // the next albums are already on their way
+      try { await got.get(i); } catch (e) { if (!isMissing(e)) throw e; missing.push(it.n); await db.query(`UPDATE "DownloadPack" SET done=$2, heartbeat=${NOW} WHERE id=$1`, [pack.id, i + 1]); continue; }
       const a = await extractAlbum(src, out, basename(it.k)); if (!a.opened) { closed.push(it.p); log(`album ${it.p} delivered unopened: ${a.error}`); }
       const folder = unique(folders, safeName(it.n)); const names = new Set();
       for (const f of a.files.sort((x, y) => x.name.localeCompare(y.name, 'he', { numeric: true }))) {
@@ -51,7 +52,7 @@ export async function build(pack) {
   } catch (e) {
     await up.abort(); const last = pack.attempts >= TRIES && !e.restart; log(`pack ${pack.id} ${last ? 'failed' : 'will be retried'}: ${e.message}`);
     await db.query(`UPDATE "DownloadPack" SET status=$2, error=$3, attempts=attempts-$4 WHERE id=$1`, [pack.id, last ? 'failed' : 'queued', String(e.message).slice(0, 200), e.restart ? 1 : 0]).catch(() => {});
-  } finally { clearInterval(beat); await rm(dir, { recursive: true, force: true }); }
+  } finally { clearInterval(beat); await Promise.allSettled(got.values()); await rm(dir, { recursive: true, force: true }); }
 }
 
 export async function cleanup() {
