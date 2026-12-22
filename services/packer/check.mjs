@@ -7,7 +7,7 @@ import { extractAlbum, kindOf } from './extract.mjs';
 import { fetchTo, isMissing } from './store.mjs';
 import { markPlan } from './mark.mjs';
 
-export async function checkAll(db, tag, log) {
+export async function checkAll(db, tag, log, idle = async () => {}) {
   const prev = (await db.query(`SELECT value FROM "Setting" WHERE key='pack_check'`)).rows[0]?.value; try { if (prev && JSON.parse(prev).tag === tag) return; } catch { /* run again */ }
   const { rows } = await db.query(`SELECT id, name, status, "digitalFile" k FROM "Product" WHERE "digitalFile" <> '' AND status >= 0 ORDER BY id`);
   const r = { tag, albums: rows.length, bytes: 0, songs: 0, markable: 0, files: 0, kinds: {}, types: {}, missing: [], unopened: [], noSongs: [], notes: [], failed: [] }; const t0 = Date.now(); let next = 0, done = 0; log(`check of ${rows.length} albums started`);
@@ -21,7 +21,7 @@ export async function checkAll(db, tag, log) {
       if (a.opened && !songs) r.noSongs.push(p.id);
     } catch (e) { r.failed.push([p.id, String(e.message).slice(0, 80)]); log(`album ${p.id} failed: ${e.message}`); } finally { await rm(dir, { recursive: true, force: true }); if (++done % 100 === 0) log(`checked ${done}/${rows.length}, ${Math.round(r.bytes / 1e9)} GB, ${Math.round((Date.now() - t0) / 1000)}s`); }
   };
-  await Promise.all([0, 1, 2].map(async () => { while (next < rows.length) await one(rows[next++]); }));
+  await Promise.all([0, 1, 2].map(async () => { while (next < rows.length) { await idle(); if (next < rows.length) await one(rows[next++]); } }));
   r.seconds = Math.round((Date.now() - t0) / 1000);
   await db.query(`INSERT INTO "Setting"(key, value) VALUES ('pack_check', $1) ON CONFLICT (key) DO UPDATE SET value = $1`, [JSON.stringify(r)]); log('check done ' + JSON.stringify(r));
 }
