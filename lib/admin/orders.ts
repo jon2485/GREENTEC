@@ -81,7 +81,7 @@ async function setPayment(id: number, ps: string) {
 }
 
 // ---------- A02 פרטי הזמנה ----------
-export async function orderView(id: number) {
+export async function orderView(id: number, viewer?: any) {
   const o = await db.order.findUnique({ where: { id }, include: { items: { orderBy: { id: 'asc' } }, memos: { orderBy: { id: 'desc' } }, user: { include: { credits: { orderBy: { id: 'desc' } } } }, grants: { include: { product: { select: { id: true, name: true } } } } } });
   if (!o) return card('פרטי הזמנה', 'ההזמנה לא נמצאה');
   const imgs = new Map((await db.product.findMany({ where: { id: { in: o.items.map((i) => i.productId).filter(Boolean) as number[] } }, select: { id: true, mainImage: true } })).map((p) => [p.id, p.mainImage]));
@@ -121,7 +121,8 @@ export async function orderView(id: number) {
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '—';
   const track = card('Client', kv([['IP', esc(o.ip)], ['דפדפן', browser], ['עמוד נחיתה', `<span dir="ltr">${esc(o.landingPage)}</span>`], ['אתר מפנה', `<span dir="ltr">${esc(o.referrer)}</span>`]])) + card('OS', kv([['מערכת הפעלה', os], ['User agent', `<span class="small" dir="ltr">${esc(ua)}</span>`]]));
   const credits = card('זיכויים', o.user?.credits?.length ? table(['תאריך', 'הוזן', 'הערה'], o.user.credits.map((c: any) => [dt(c.createdAt), shekel(c.amount), esc(c.note)])) : '<p class="text-muted small mb-0">אין זיכויים ללקוח</p>');
-  const files = card('קבצים', (o.grants.length ? table(['מוצר', 'הרשאת הורדה מתאריך'], o.grants.map((g: any) => [g.product ? `<a href="${A('products', 'edit', { id: g.product.id })}">${esc(g.product.name)}</a>` : '#' + g.productId, dt(g.createdAt)])) : '<p class="text-muted small">אין קבצים להורדה בהזמנה הזו</p>') + (o.email && o.grants.length ? `<div class="mt-3">${actBtn(AJ('orders', 'send_files', id), 'שליחה', 'לשלוח ללקוח מייל עם הקישור להורדות?', 'btn-primary')}</div>` : ''));
+  const pack = await (await import('@/lib/packs')).packBlock(viewer, { orderId: id }); // the same button the customer gets (5+ albums)
+  const files = card('קבצים', pack + (o.grants.length ? table(['מוצר', 'הרשאת הורדה מתאריך'], o.grants.map((g: any) => [g.product ? `<a href="${A('products', 'edit', { id: g.product.id })}">${esc(g.product.name)}</a>` : '#' + g.productId, dt(g.createdAt)])) : '<p class="text-muted small">אין קבצים להורדה בהזמנה הזו</p>') + (o.email && o.grants.length ? `<div class="mt-3">${actBtn(AJ('orders', 'send_files', id), 'שליחה', 'לשלוח ללקוח מייל עם הקישור להורדות?', 'btn-primary')}</div>` : ''));
   const tools = btn(A('orders', 'manage'), 'חזרה', 'btn-light') + btn(A('orders', 'customer_view', { id }), 'צפייה כלקוח', 'btn-light-primary') + (o.deleted ? actBtn(AJ('orders', 'restore', id), 'שחזור', '', 'btn-light-primary') : actBtn(AJ('orders', 'delete', id), 'הסרה', 'להעביר את ההזמנה להזמנות שנמחקו?'));
   // contact from the phone in one tap: call, WhatsApp (Israeli numbers → 972…), e-mail
   const ph = String(o.phone || '').replace(/[^\d+]/g, '');
@@ -171,12 +172,12 @@ export async function orderSaveItems(id: number, f: FormData) {
   await grantForOrder(id);
   return { status: 'success', message: 'השורות נשמרו', reload: true };
 }
-export async function orderCustomerView(id: number) {
+export async function orderCustomerView(id: number, viewer?: any) {
   const o = await db.order.findUnique({ where: { id }, include: { items: { include: { product: { select: { id: true, name: true, mainImage: true, digitalFile: true, onlyDigital: true, bundleItems: { include: { product: { select: { id: true, name: true, digitalFile: true } } } } } } } } } });
   if (!o) return card('צפייה כלקוח', 'לא נמצא');
   // the same order page the customer sees (lib/orderView.ts)
   const { orderDetailHtml } = await import('@/lib/orderView');
-  return card(`ההזמנה כפי שהלקוח רואה אותה · #${o.id}`, await orderDetailHtml(o as any), btn(A('orders', 'view', { id }), 'חזרה להזמנה', 'btn-light'));
+  return card(`ההזמנה כפי שהלקוח רואה אותה · #${o.id}`, await orderDetailHtml(o as any, { viewer }), btn(A('orders', 'view', { id }), 'חזרה להזמנה', 'btn-light'));
 }
 
 export async function abandonedCarts() {

@@ -273,6 +273,7 @@ model User {
   createdAt    DateTime @default(now())
   orders       Order[]
   grants       DownloadGrant[]
+  packs        DownloadPack[]
   credits      Credit[]
   wishes       Wishlist[]
   resets       PasswordReset[]
@@ -619,6 +620,36 @@ model ProductStat {
   views     Int    @default(0)
   carts     Int    @default(0)
   wishes    Int    @default(0)
+}
+
+model DownloadPack { // "כל האלבומים בקובץ אחד": one ZIP per customer request, built by services/packer (lib/packs.ts)
+  id             String    @id @default(cuid())
+  userId         Int
+  orderId        Int?
+  key            String // fingerprint of the albums in it – the same request finds the same file
+  title          String    @default("") // file name without .zip
+  items          Json // [{ p: product id, n: folder name, k: bucket key, m: hidden order mark }]
+  total          Int       @default(0)
+  done           Int       @default(0)
+  status         String    @default("queued") // queued | building | ready | failed | expired
+  priority       Int       @default(0)
+  attempts       Int       @default(0)
+  fileKey        String    @default("") // packs/<id>.zip
+  bytes          BigInt    @default(0)
+  info           Json? // { files, songs, marked, missing[], unopened[], seconds }
+  error          String    @default("")
+  notify         Boolean   @default(false) // e-mail the customer when it is ready
+  notifiedAt     DateTime?
+  seenAt         DateTime? // the customer's page is open and waiting
+  heartbeat      DateTime?
+  downloads      Int       @default(0)
+  lastDownloadAt DateTime?
+  createdAt      DateTime  @default(now())
+  readyAt        DateTime?
+  expiresAt      DateTime?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, key])
+  @@index([status])
 }
 
 model DownloadLog {

@@ -10,6 +10,7 @@ import { cardSelect } from '@/lib/catalog';
 import { hasVendorProducts, vendorSales, vendorSalesWhere, dmyhm } from '@/lib/vendors';
 import { orderLineFiles, lineButtonsHtml } from '@/lib/orderFiles';
 import { orderDetailHtml } from '@/lib/orderView';
+import { packBlock, packsVisible } from '@/lib/packs';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'האזור האישי | גרינטק', robots: { index: false } };
@@ -34,17 +35,21 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   let pane = '';
   if (tab === 'details') pane = card('פרטים אישיים', `${sp.saved ? '<p class="gt-flash">הפרטים נשמרו</p>' : ''}<form method="post" action="/api/account"><input type="hidden" name="op" value="details">${fl('name', 'שם מלא', u.name)}${fl('phone', 'טלפון', u.phone, 'tel')}${fl('email', 'אימייל', u.email, 'email')}<button type="submit" class="btn btn-primary w-100">שמירה</button></form><p class="mt-3 text-center"><a href="/api/auth/logout">התנתקות</a></p>`);
   if (tab === 'password') pane = card('שינוי ססמא', `${sp.pw === '1' ? '<p class="gt-flash">הסיסמה עודכנה</p>' : sp.pw === '0' ? '<p class="gt-flash err">הסיסמאות אינן תואמות או קצרות מדי</p>' : ''}<form method="post" action="/api/account"><input type="hidden" name="op" value="password"><div class="row"><div class="col">${fl('password', 'סיסמה חדשה', '', 'password')}</div><div class="col">${fl('password2', 'חזרה על הסיסמה', '', 'password')}</div></div><button type="submit" class="btn btn-primary w-100">עדכון סיסמה</button></form>`);
+  // 5+ albums: one button, one file, one save prompt (lib/packs.ts); the tick boxes choose only some of them
+  const pack = tab === 'downloads' ? await packBlock(u, {}) : '';
   if (tab === 'downloads') pane = card('ההורדות שלי', `<p class="text-secondary text-center mb-4" style="font-family:Heebo,sans-serif">כל הקבצים הדיגיטליים שרכשת אי־פעם, זמינים להורדה חוזרת בכל עת.</p>
+${pack}
 <div class="downloads-search"><label for="dlSearch" class="visually-hidden">חיפוש בהורדות</label><input id="dlSearch" type="search" placeholder="חיפוש לפי שם אלבום או אמן"></div>
-<div class="downloads-list" id="dlList">${downloads.map((d) => `<div class="download-row"><img src="${esc(thumb(d.product.mainImage))}" alt="${esc(d.product.name)}"><div class="dr-info"><span class="dr-title">${esc(d.product.name)}</span><span class="dr-meta">${d.files.length > 1 ? `מארז · ${d.files.length} קבצים · ` : ''}${d.orderId ? `הזמנה ${d.orderId} · ` : ''}${d.date.toLocaleDateString('he-IL')}</span></div><div class="dr-actions">${d.files.length ? d.files.map((f) => `<a href="/api/download/${f.productId}" class="btn btn-primary">${d.files.length > 1 ? esc(f.name) : 'הורדה'}</a>`).join('') : '<span class="text-secondary">הקובץ יעלה בקרוב</span>'}</div></div>`).join('') || '<p class="text-center">עדיין אין הורדות.</p>'}</div>`);
+<div class="downloads-list" id="dlList">${downloads.map((d) => `<div class="download-row">${pack && d.files.length ? `<label class="dr-pick"><input type="checkbox" data-pack-pick value="${d.files.map((f) => f.productId).join(',')}"><span class="visually-hidden">בחירת ${esc(d.product.name)} להורדה בקובץ אחד</span></label>` : ''}<img src="${esc(thumb(d.product.mainImage))}" alt="${esc(d.product.name)}"><div class="dr-info"><span class="dr-title">${esc(d.product.name)}</span><span class="dr-meta">${d.files.length > 1 ? `מארז · ${d.files.length} קבצים · ` : ''}${d.orderId ? `הזמנה ${d.orderId} · ` : ''}${d.date.toLocaleDateString('he-IL')}</span></div><div class="dr-actions">${d.files.length ? d.files.map((f) => `<a href="/api/download/${f.productId}" class="btn btn-primary">${d.files.length > 1 ? esc(f.name) : 'הורדה'}</a>`).join('') : '<span class="text-secondary">הקובץ יעלה בקרוב</span>'}</div></div>`).join('') || '<p class="text-center">עדיין אין הורדות.</p>'}</div>`);
   if (tab === 'orders') {
     // every order with its lines; a paid digital line has its download button(s), as on the legacy site
     const lf = await orderLineFiles(orders.map((o) => o.id));
+    const noAll = await packsVisible(u);
     const one = sp.order ? orders.find((o) => String(o.id) === sp.order) : null;
-    const lineHtml = (o: (typeof orders)[number]) => o.items.map((i) => `<div class="order-line"><span>${esc(i.name)}${i.quantity > 1 ? ` × ${i.quantity}` : ''}</span>${lineButtonsHtml(lf.get(o.id)?.find((x) => x.itemId === i.id), o.paymentStatus === 'completed', esc)}</div>`).join('');
+    const lineHtml = (o: (typeof orders)[number]) => o.items.map((i) => `<div class="order-line"><span>${esc(i.name)}${i.quantity > 1 ? ` × ${i.quantity}` : ''}</span>${lineButtonsHtml(lf.get(o.id)?.find((x) => x.itemId === i.id), o.paymentStatus === 'completed', esc, noAll)}</div>`).join('');
     if (one) {
       const stRow = statuses.find((s) => s.id === one.userStatusId); const st = stRow?.title || ''; const stMsg = (stRow as any)?.message || '';
-      pane = await orderDetailHtml(one as any, { back: true }); // owner 2026-12-17: a proper order page (lib/orderView.ts)
+      pane = await orderDetailHtml(one as any, { back: true, viewer: u }); // owner 2026-12-17: a proper order page (lib/orderView.ts)
     } else pane = card('הזמנות', orders.length ? `<div class="table-responsive"><table class="table align-middle text-center font-heebo gt-orders"><thead><tr><th>מספר הזמנה</th><th>תאריך הזמנה</th><th>מוצרים והורדות</th><th>סה״כ</th><th>תשלום</th><th>סטטוס</th><th></th></tr></thead><tbody>${orders.map((o) => `<tr><td dir="ltr">${esc(o.orderNumber || String(o.id))}</td><td>${o.createdAt.toLocaleDateString('he-IL')}</td><td class="text-start">${lineHtml(o)}</td><td>${money(o.total)}</td><td>${PAY[o.paymentStatus] || o.paymentStatus}${o.paymentStatus === 'pending' ? `<br><a href="/pay/${o.id}">לתשלום</a>` : ''}</td><td>${esc(statuses.find((s) => s.id === o.userStatusId)?.title || '')}${o.trackingCode ? `<br><a href="${esc(trackingHref(o.trackingCode))}" target="_blank" rel="noopener">מעקב משלוח</a>` : ''}</td><td><a href="/account?tab=orders&order=${o.id}">צפייה</a></td></tr>`).join('')}</tbody></table></div>` : '<p class="text-center">עדיין אין הזמנות.</p>');
   }
   // "משתמש ספק" (as on greentec.co.il → /user/profile → רכישות למוצרים שלי): every paid purchase of the products linked to him

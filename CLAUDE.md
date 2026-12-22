@@ -313,3 +313,20 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   `LEGACY_IMAGE_ORIGIN` empty (the old server is no longer behind www). The Railway address 301s to www (API endpoints excepted).
 - Final legacy sync ran just before the switch (users, orders, supplier ticks, stock 3,536 checked / 27 changed; 0 orders after).
 - Still to do: delete the migration routes + MIGRATION_TOKEN (§3a/§11/§20), Search Console sitemap, Merchant Center feed, 404 log daily for 2 weeks.
+
+## 23. All the albums in one file (2026-12-22, owner: "one save prompt for all of them, and no link that can be passed on")
+
+- From 5 albums up (`PACK_MIN` in `lib/packs.ts`): a button in "ההורדות שלי" (tick boxes choose only some) and in an order → one ZIP, a folder
+  per album, one save prompt. **Trial until the owner opens it:** only admins see it; Setting `packs_public` = 1 from
+  admin → דו"חות → הורדה מרוכזת (`lib/admin/packs.ts`). When open, the old "הורדת כל הקבצים" of a set (a prompt per file) is hidden.
+- `DownloadPack` row = the request; `services/packer` (its own Railway service, no public domain, root directory `services/packer`,
+  watch path the same) builds it: fetches each album, opens ZIP / RAR, writes a stored ZIP64 straight to the bucket (`packs/<id>.zip`),
+  deletes it 7 days after the last download. After payment of 5+ albums the file is prebuilt (`prebuildOrderPack`).
+- **No address works without signing in.** `/dl/pack/<id>/…` and `/dl/album/<product>/…` (`app/dl`) check the session and the rights on
+  every request, resumes included. The Cloudflare Worker `services/dl-worker/worker.js` on `www.greentec.co.il/dl/*` follows the site's
+  redirect itself, so the storage address never reaches the customer. Without the Worker the redirect is a one-minute signed address.
+  Do not serve these files through a Railway service: its proxy cuts every HTTP response at 15 minutes.
+- Hidden order number in each MP3: ID3v2 `PRIV` frame, owner `greentec.co.il`, `o=<order>;s=<hmac>` (`services/packer/mark.mjs`). Players do
+  not show it; title / artist / album / picture / sound are byte-identical (+47 bytes). MP3s without an ID3v2 tag stay unmarked.
+  Which order a song is from: the same admin screen (checked in the browser, nothing is uploaded).
+- Tests: `cd services/packer && npm test`.

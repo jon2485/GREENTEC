@@ -11,6 +11,7 @@ export const MENU: { group: string; icon: string; href?: string; items: MenuItem
     { id: 'A44', am: 'orders', ac: 'statistics', title: 'סטטיסטיקות הזמנות' },
     { id: 'A45', am: 'wishlist', ac: 'w_statistics', title: 'רשימת משאלות' },
     { id: 'A46', am: 'ProductsDigitalDownloads', ac: 'pdd_statistics', title: 'קבצים דיגיטליים' },
+    { id: 'P01', am: 'ProductsDigitalDownloads', ac: 'packs', title: 'הורדה מרוכזת' }, // +
     { id: 'A47', am: 'userwatch', ac: 'products_statistics', title: 'סטטיסטיקת מוצרים' },
     { id: 'A48', am: 'campaigns', ac: 'statistics', title: 'קמפיינים' },
   ] },

@@ -46,8 +46,9 @@ export async function screen(am: string, ac: string, id: number, sp: Record<stri
     case 'orders/manage': return O.ordersManage(sp);
     case 'orders/reorder_status': return O.statusReorder();
     case 'orders/deleted_list': return O.ordersManage(sp, true);
-    case 'orders/view': return O.orderView(id);
-    case 'orders/customer_view': return O.orderCustomerView(id);
+    case 'orders/view': return O.orderView(id, user);
+    case 'orders/customer_view': return O.orderCustomerView(id, user);
+    case 'ProductsDigitalDownloads/packs': return (await import('@/lib/admin/packs')).packsScreen();
     case 'orders/abandoned_carts': return O.abandonedCarts();
     case 'orders/statistics': return O.reportOrderStats(sp);
     case 'user/manage': return O.usersManage(sp);

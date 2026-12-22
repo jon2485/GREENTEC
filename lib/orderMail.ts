@@ -50,6 +50,20 @@ ${button(orderLink(o.id), digital ? 'להורדות ולפרטי ההזמנה' :
   } catch { return false; }
 }
 
+/** "הקובץ שלך מוכן" – once, only when the customer asked for it and closed the page. No file address in the mail: a link to the personal area. */
+export async function mailPackReady(packId: string) {
+  try {
+    const p = await db.downloadPack.findUnique({ where: { id: packId }, include: { user: { select: { email: true, name: true } } } });
+    if (!p || p.status !== 'ready' || !p.notify || p.notifiedAt) return false;
+    const first = await db.downloadPack.updateMany({ where: { id: p.id, notifiedAt: null }, data: { notifiedAt: new Date() } }); if (!first.count) return false;
+    if (p.seenAt && Date.now() - p.seenAt.getTime() < 20000) return false; // the page is open: the download starts there by itself
+    const to = (p.user?.email || '').trim(); if (!to) return false;
+    const body = `<p>שלום${p.user?.name ? ' ' + esc(p.user.name.split(' ')[0]) : ''},</p><p>הקובץ עם ${p.total} האלבומים שלך מוכן ומחכה לך באזור האישי. הוא יישמר שם 7 ימים, ואפשר להכין אותו שוב בכל עת.</p>
+${button(p.orderId ? orderLink(p.orderId) : `${SITE}/account?tab=downloads`, 'להורדה באזור האישי')}<p style="font-size:14px;color:#666">מטעמי אבטחה, ההורדה פועלת רק אחרי התחברות לחשבון שלך.</p>`;
+    return await sendMail(to, 'האלבומים שלך מוכנים להורדה – גרינטק', wrap('האלבומים שלך מוכנים', body), '').catch(() => false);
+  } catch { return false; }
+}
+
 // variables in status titles/messages (legacy order-status screen): {שם פרטי} {שם משפחה} {שם מלא} {מספר הזמנה} {קישור להזמנה} {סה"כ לתשלום}
 export function fillVars(t: string, o: any, html = true) {
   const e = html ? esc : (x: unknown) => String(x ?? '');

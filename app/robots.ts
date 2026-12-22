@@ -7,7 +7,7 @@ export default function robots() {
     rules: [{
       userAgent: '*', allow: '/',
       // private / transactional pages, and endless filter combinations (they carry noindex too)
-      disallow: ['/admin', '/api/', '/cart', '/checkout', '/account', '/pay/', '/login', '/signup', '/forgot-password', '/reset-password', '/*?*min=', '/*?*max=', '/*?*sup=', '/*?*per=', '/*?*view='],
+      disallow: ['/admin', '/api/', '/cart', '/checkout', '/account', '/dl/', '/pay/', '/login', '/signup', '/forgot-password', '/reset-password', '/*?*min=', '/*?*max=', '/*?*sup=', '/*?*per=', '/*?*view='],
     }],
     sitemap: `${site}/sitemap.xml`,
   };

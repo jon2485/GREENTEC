@@ -21,10 +21,11 @@ export async function orderLineFiles(orderIds: number[]) {
   return out;
 }
 /** The buttons for one line, in the storefront template's style. */
-export function lineButtonsHtml(lf: LineFiles | undefined, paid: boolean, esc: (s: any) => string) {
+/** noAll: the old "all the files of this set" button (a separate save prompt per file) is not shown where the one-file download is open. */
+export function lineButtonsHtml(lf: LineFiles | undefined, paid: boolean, esc: (s: any) => string, noAll = false) {
   if (!lf || !lf.digital) return '';
   if (!paid) return '<span class="dl-note">ההורדה תיפתח אחרי התשלום</span>';
   if (!lf.files.length) return '<span class="dl-note">הקובץ יהיה זמין להורדה בקרוב</span>';
   const one = (f: { productId: number; name: string }) => `<a class="btn btn-primary btn-sm dl-btn" href="/api/download/${f.productId}">הורדה${lf.files.length > 1 ? `: ${esc(f.name)}` : ''}</a>`;
-  return `<div class="dl-btns">${lf.files.map(one).join('')}${lf.files.length > 1 ? `<button type="button" class="btn btn-sm dl-btn dl-all" data-dl-all="${lf.files.map((f) => f.productId).join(',')}">הורדת כל הקבצים</button>` : ''}</div>`;
+  return `<div class="dl-btns">${lf.files.map(one).join('')}${lf.files.length > 1 && !noAll ? `<button type="button" class="btn btn-sm dl-btn dl-all" data-dl-all="${lf.files.map((f) => f.productId).join(',')}">הורדת כל הקבצים</button>` : ''}</div>`;
 }

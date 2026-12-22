@@ -20,6 +20,7 @@ export async function completeOrder(orderId: number, reference = '', payCard = '
     const st = await db.orderStatus.findFirst({ where: { title: { contains: 'הרכישה הדיגיטלית הושלמה' } }, select: { id: true } });
     if (st && st.id !== o.userStatusId) { await db.order.update({ where: { id: o.id }, data: { userStatusId: st.id } }); o.userStatusId = st.id; }
   }
+  await (await import('./packs')).prebuildOrderPack(o.id); // 5+ albums: their one-file download is ready by the time the customer gets there
   await mailOrderConfirmation(o.id); // first payment only (never on a repeated callback)
   await (await import('./orderMail')).mailShopNewOrder(o.id); // the shop's own "new order" notice
   await (await import('./orderMail')).alertMissingFiles(o.id); // a download sold before its file was uploaded → tell the team

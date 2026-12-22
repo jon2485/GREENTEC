@@ -23,6 +23,7 @@ export default function AdminRoot({ children }: { children: React.ReactNode }) {
         <script src="/t/vendor/bootstrap.bundle.min.js" defer></script>
         <script src={"/admin-assets/admin.js?v=" + V} defer></script>
         <script src={"/admin-assets/legacy-import.js?v=" + V} defer></script>
+        <script src={"/t/assets/js/gt-pack.js?v=" + V} defer></script>
       </body>
     </html>
   );

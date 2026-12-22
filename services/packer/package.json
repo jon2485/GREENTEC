@@ -1,0 +1,14 @@
+{
+  "name": "greentec-packer",
+  "private": true,
+  "type": "module",
+  "description": "Builds one ZIP with all the albums a customer bought (background worker, no public address).",
+  "engines": { "node": "22.x" },
+  "scripts": { "start": "node index.mjs", "test": "node --test" },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.932.0",
+    "node-unrar-js": "2.0.2",
+    "pg": "8.16.3",
+    "yauzl": "3.2.0"
+  }
+}

@@ -32,3 +32,23 @@
 .go-total { color: #cadb2d; font-size: 22px; }
 .go-after { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 18px 0 0; }
 @media (width < 576px) { .go-head, .go-deliver, .go-item, .go-line, .go-foot { padding-left: 14px; padding-right: 14px; } .go-img { width: 68px; height: 68px; } .go-name { font-size: 15px; } }
+
+/* ---- all the albums in one file (lib/packs.ts), owner 2026-12-22 ---- */
+.gt-pack { display: flex; align-items: center; gap: 14px; margin: 0 0 20px; padding: 16px 18px; background: #f6f7f0; border: 1px solid #dfe3c8; border-radius: 14px; font-family: "Heebo", sans-serif; color: #2a2b2c; text-align: start; }
+.go-card .gt-pack { margin: 0; border-width: 0 0 1px; border-radius: 0; padding: 16px 20px; }
+.gt-pack-ico { flex: none; width: 46px; height: 46px; border-radius: 50%; background: #2a2b2c; color: #cadb2d; display: flex; align-items: center; justify-content: center; }
+.gt-pack-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gt-pack-txt b { font-size: 18px; line-height: 1.35; }
+.gt-pack-txt > span[data-pack-note] { font-size: 15px; line-height: 1.5; color: #55564f; overflow-wrap: anywhere; }
+.gt-pack.is-err .gt-pack-txt > span[data-pack-note] { color: #a02828; }
+.gt-pack-bar { display: block; height: 6px; margin-top: 8px; border-radius: 6px; background: #dfe1d6; overflow: hidden; }
+.gt-pack-bar[hidden] { display: none; }
+.gt-pack-bar i { display: block; height: 100%; width: 4%; border-radius: 6px; background: #8f9c1a; transition: width .5s ease; }
+.gt-pack .gt-pack-go { flex: none; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.gt-pack .gt-pack-go, .gt-pack .gt-pack-go:visited { background: #2a2b2c; border-color: #2a2b2c; color: #cadb2d; }
+.gt-pack .gt-pack-go:hover, .gt-pack .gt-pack-go:focus-visible { background: #000; border-color: #000; color: #dcee3a; }
+.gt-pack.is-busy .gt-pack-go { opacity: .6; cursor: default; }
+.dr-pick { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0 -8px; cursor: pointer; }
+.dr-pick input { width: 22px; height: 22px; accent-color: #2a2b2c; cursor: pointer; }
+@media (max-width: 640px) { .gt-pack { flex-wrap: wrap; } .gt-pack .gt-pack-go { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .gt-pack-bar i { transition: none; } }

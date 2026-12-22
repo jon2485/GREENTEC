@@ -8,6 +8,7 @@ import { thumb } from './render';
 import { PAY_TITLE } from './payMethods';
 import { trackingHref } from './orderMail';
 import { orderLineFiles, lineButtonsHtml } from './orderFiles';
+import { packBlock } from './packs';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 const PAY: Record<string, string> = { pending: 'ממתין לתשלום', failed: 'התשלום נכשל', processing: 'בטיפול', 'on-hold': 'בהמתנה', cancelled: 'בוטלה', completed: 'שולמה', refunded: 'הוחזר' };
@@ -25,7 +26,7 @@ const I = {
 
 type O = { id: number; orderNumber: string | null; createdAt: Date; paidAt: Date | null; paymentStatus: string; paymentMethod: number; userStatusId: number | null; total: any; shippingPrice: any; shippingMethodId: number | null; discount: any; couponCode: string; address: string; houseNumber?: string; apartment?: string; floor?: string; city: string; trackingCode: string; payCard: string; invoiceUrl: string | null; invoiceNumber: string | null; items: { id: number; productId: number | null; name: string; mode: string; quantity: number; price: any; origPrice?: any }[]; legacy?: boolean };
 
-export async function orderDetailHtml(o: O, opts: { back?: boolean } = {}) {
+export async function orderDetailHtml(o: O, opts: { back?: boolean; viewer?: { id: number; type: number } | null } = {}) {
   const [statuses, lf, prods, ship] = await Promise.all([
     db.orderStatus.findMany({ select: { id: true, title: true, message: true } }),
     orderLineFiles([o.id]),
@@ -34,6 +35,7 @@ export async function orderDetailHtml(o: O, opts: { back?: boolean } = {}) {
   ]);
   const st: any = statuses.find((s: any) => s.id === o.userStatusId);
   const paid = o.paymentStatus === 'completed';
+  const pack = paid ? await packBlock(opts.viewer, { orderId: o.id }) : ''; // 5+ albums: all of them in one file
   const num = o.orderNumber || String(o.id);
   const shipped = o.items.some((i) => i.mode !== 'digital');
   const files = lf.get(o.id) || [];
@@ -49,7 +51,7 @@ export async function orderDetailHtml(o: O, opts: { back?: boolean } = {}) {
     const old = p && p.newPrice != null && p.price != null && Number(p.price) > unit + 0.001 && i.mode === 'physical' ? Number(p.price) : null;
     const img = `<img src="${esc(thumb(p?.mainImage || ''))}" alt="${esc(i.name)}" loading="lazy">`;
     const name = p?.urlPath ? `<a href="${esc(encodeURI(p.urlPath))}">${esc(i.name)}</a>` : esc(i.name);
-    return `<div class="go-item"><div class="go-img">${img}</div><div class="go-info"><div class="go-name">${name}</div><div class="go-mode">${esc(MODE[i.mode] || '')}</div><div class="go-unit">מחיר ליחידה ${money(unit)}</div>${lineButtonsHtml(files.find((x) => x.itemId === i.id), paid, esc)}</div><div class="go-price">${old ? `<del>${money(old * i.quantity)}</del>` : ''}<b>${money(unit * i.quantity)}</b><span class="go-qty" aria-label="כמות">${i.quantity}</span></div></div>`;
+    return `<div class="go-item"><div class="go-img">${img}</div><div class="go-info"><div class="go-name">${name}</div><div class="go-mode">${esc(MODE[i.mode] || '')}</div><div class="go-unit">מחיר ליחידה ${money(unit)}</div>${lineButtonsHtml(files.find((x) => x.itemId === i.id), paid, esc, !!pack)}</div><div class="go-price">${old ? `<del>${money(old * i.quantity)}</del>` : ''}<b>${money(unit * i.quantity)}</b><span class="go-qty" aria-label="כמות">${i.quantity}</span></div></div>`;
   };
 
   return `<div class="go-wrap font-heebo">
@@ -59,7 +61,7 @@ ${opts.back ? '<a class="go-back" href="/account?tab=orders">→ חזרה להז
 <div class="go-deliver"><span class="go-ico">${shipped ? I.box : I.dl}</span><div><b>${shipped ? `משלוח${(ship as any)?.name ? ` · ${esc((ship as any).name)}` : ''}` : 'הורדה דיגיטלית'}</b><div class="go-sub">${shipped ? esc([streetLine(o), o.city].filter(Boolean).join(', ')) : paid ? 'הקבצים זמינים להורדה כאן ובאזור האישי תחת "ההורדות שלי"' : 'ההורדה תיפתח מיד אחרי התשלום'}</div></div>
 ${o.trackingCode ? `<a class="go-track" href="${esc(trackingHref(o.trackingCode))}" target="_blank" rel="noopener">${I.box}<span>מעקב הזמנה</span></a>` : ''}</div>
 ${st?.message && paid ? `<div class="go-msg gt-status-msg">${st.message}</div>` : ''}
-<div class="go-items">${o.items.map(row).join('')}</div>
+${pack}<div class="go-items">${o.items.map(row).join('')}</div>
 ${shipped ? `<div class="go-line"><span>עלות משלוח</span><span>${Number(o.shippingPrice) ? money(o.shippingPrice) : 'חינם'}</span></div>` : ''}
 ${Number(o.discount) ? `<div class="go-line"><span>הנחה${o.couponCode ? ` (קופון <span dir="ltr">${esc(o.couponCode)}</span>)` : ''}</span><span>-${money(o.discount)}</span></div>` : ''}
 <div class="go-pay"><b>אמצעי תשלום</b><div class="go-line"><span>${payLine}</span><span>${money(o.total)}</span></div>
