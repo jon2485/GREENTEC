@@ -40,6 +40,7 @@ async function main() {
     await syncShippingWeights();
     await syncCountries();
     await trashDeadProducts();
+    await sortRosengarten();
     return;
   }
   const data = JSON.parse(gunzipSync(readFileSync(new URL('../data/greentec-seed.json.gz', import.meta.url))).toString('utf8'));
@@ -118,7 +119,7 @@ async function main() {
   }
   await ensureAdmin();
   await syncLegacyCatalog();
-  await syncHiddenProducts(); await syncHomeFlags(); await syncSupplierLinks(); await syncNames(); await syncVariants(); await syncPrices(); await syncPrices2(); await restorePrices3(); await syncStockLive(); await syncReleaseYear(); await syncGaEvents(); await syncVendorUsers(); await syncShippingWeights(); await syncCountries(); await trashDeadProducts();
+  await syncHiddenProducts(); await syncHomeFlags(); await syncSupplierLinks(); await syncNames(); await syncVariants(); await syncPrices(); await syncPrices2(); await restorePrices3(); await syncStockLive(); await syncReleaseYear(); await syncGaEvents(); await syncVendorUsers(); await syncShippingWeights(); await syncCountries(); await trashDeadProducts(); await sortRosengarten();
   console.log('[seed] done:', products.length, 'products');
 }
 
@@ -406,6 +407,31 @@ async function trashDeadProducts() {
   const ga = await db.setting.findUnique({ where: { key: 'ga_events' } });
   if (ga?.value) { const lines = ga.value.split(/\r?\n/).filter(Boolean); const uniq = [...new Set(lines)]; if (uniq.length !== lines.length) await db.setting.update({ where: { key: 'ga_events' }, data: { value: uniq.join('\n') } }); }
   await db.setting.create({ data: { key: FLAG, value: new Date().toISOString() } });
+}
+
+// Owner's order for the artist page of קלמן רוזנגרטן (supplier 263, 2026-12-22): the two full ₪400 collections, the other
+// sets, the single albums by their number (Hebrew, then Yiddish; holiday stories after each series), then the booklets
+// and the booklet sets. Runs once – later sorting in the admin ("סידור") is never overwritten.
+async function sortRosengarten() {
+  const FLAG = 'supplier_263_order_v1';
+  if (await db.setting.findUnique({ where: { key: FLAG } })) return;
+  const order = [
+    8716, 8715, // ₪400: the whole series on USB
+    8747, 8748, 8749, 8750, 8751, 8752, 8753, 8754, 8755, 8756, 1386, 1043, 8063, // other sets
+    1015, 1438, 1182, 1183, 1439, 1003, 1014, 1178, 1440, 1441, 1179, 1055, 1442, 1057, 678, 1196, 1145, 1184, 1005, 1018, 1443, 2238, 2965, // הסכת ושמע א–כא
+    2656, 1004, 2819, 1010, // האור שבחג: סוכות, חנוכה ×2, פסח
+    2522, 2539, 2540, 2541, 2542, 2543, 2544, 2545, 2546, 2547, 2548, 2549, 2550, 2551, 2552, 2553, 2554, 2555, 2556, 2557, 2979, // הערט און לערנט א–כא
+    2679, 1177, 2820, 1734, // holidays, Yiddish
+    1332, 1333, 1334, 1338, 1335, 1336, 1337, 1810, 1811, // disc + booklet
+    1827, 1828, 1829, 1830, 1831, 1832, 1833, // booklets
+    8069, 8071, // booklet sets
+  ];
+  try {
+    let n = 0;
+    for (const [i, productId] of order.entries()) n += (await db.productSupplier.updateMany({ where: { supplierId: 263, productId }, data: { sort: i + 1, pinned: false } })).count;
+    await db.setting.create({ data: { key: FLAG, value: new Date().toISOString() } });
+    console.log(`[seed] supplier 263 order: ${n}/${order.length} products`);
+  } catch (e) { console.error('sortRosengarten', String(e).slice(0, 160)); }
 }
 
 async function ensureAdmin() {
