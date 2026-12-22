@@ -413,11 +413,12 @@ async function trashDeadProducts() {
 // sets, the single albums by their number (Hebrew, then Yiddish; holiday stories after each series), then the booklets
 // and the booklet sets. Runs once – later sorting in the admin ("סידור") is never overwritten.
 async function sortRosengarten() {
-  const FLAG = 'supplier_263_order_v1';
+  const FLAG = 'supplier_263_order_v2';
   if (await db.setting.findUnique({ where: { key: FLAG } })) return;
   const order = [
     8716, 8715, // ₪400: the whole series on USB
-    8747, 8748, 8749, 8750, 8751, 8752, 8753, 8754, 8755, 8756, 1386, 1043, 8063, // other sets
+    8747, 8748, 8749, 8750, 8751, 8752, 8753, 8754, 8755, 8756, // other sets: USB collections 1–5 (Hebrew, Yiddish)
+    1386, 7819, 7820, 2657, 1043, 2681, 8063, // CD sets (Hebrew 1–3 + holidays, Yiddish 2 + holidays), USB set
     1015, 1438, 1182, 1183, 1439, 1003, 1014, 1178, 1440, 1441, 1179, 1055, 1442, 1057, 678, 1196, 1145, 1184, 1005, 1018, 1443, 2238, 2965, // הסכת ושמע א–כא
     2656, 1004, 2819, 1010, // האור שבחג: סוכות, חנוכה ×2, פסח
     2522, 2539, 2540, 2541, 2542, 2543, 2544, 2545, 2546, 2547, 2548, 2549, 2550, 2551, 2552, 2553, 2554, 2555, 2556, 2557, 2979, // הערט און לערנט א–כא
