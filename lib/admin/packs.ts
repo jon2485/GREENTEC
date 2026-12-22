@@ -10,6 +10,9 @@ export async function packsScreen() {
   const state = card('הורדת כל האלבומים בקובץ אחד', `<p>${badge(open ? 'פתוח ללקוחות' : 'ניסיון – רק מנהלים רואים את הכפתור', open ? 'success' : 'warning')}</p>
 <p class="text-muted">הכפתור מופיע למי שיש לו ${PACK_MIN} אלבומים ומעלה להורדה, ב"ההורדות שלי" ובעמוד ההזמנה. הקובץ נשמר 7 ימים מההורדה האחרונה, וההורדה פועלת רק כשהלקוח מחובר לחשבון שלו.</p>
 ${open ? actBtn(AJ('packs', 'open', 0), 'חזרה למצב ניסיון', 'להסתיר שוב את הכפתור מהלקוחות?', 'btn-light') : actBtn(AJ('packs', 'open', 1), 'פתיחה ללקוחות', 'לפתוח את ההורדה המרוכזת לכל הלקוחות?', 'btn-primary')}`);
+  // trial: ready examples to try the button on (paid orders with 5+ downloads)
+  const tryOn = open ? [] : await db.$queryRaw<{ id: number; num: string; at: Date; n: number }[]>`SELECT o.id, o."orderNumber" num, o."createdAt" at, count(DISTINCT p.id)::int n FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id JOIN "Product" p ON p.id = i."productId" WHERE o."paymentStatus" = 'completed' AND NOT o.deleted AND p."digitalFile" <> '' AND (i.mode IN ('digital', 'both') OR p."onlyDigital") GROUP BY o.id HAVING count(DISTINCT p.id) >= ${PACK_MIN} ORDER BY o.id DESC LIMIT 6`;
+  const trial = tryOn.length ? card('לניסיון: הזמנות אחרונות עם 5 אלבומים ומעלה', `<p class="text-muted">פותחים הזמנה ולוחצים "הורדת כל האלבומים". הלקוח לא רואה את זה ולא מקבל הודעה.</p>${table(['הזמנה', 'תאריך', 'אלבומים', ''], tryOn.map((o) => [`#${esc(o.num || o.id)}`, dt(o.at, false), String(o.n), `<a class="btn btn-sm btn-light-primary" href="${A('orders', 'view', { id: o.id })}#files">פתיחה</a>`]))}`) : '';
   const trace = card('מאיזו הזמנה השיר הזה?', `<p class="text-muted">בוחרים קובץ MP3, והמערכת מציגה את מספר ההזמנה ששמור בו. הקובץ נבדק בדפדפן ולא מועלה לשום מקום.</p>
 <input type="file" class="form-control" accept=".mp3,audio/mpeg" data-pack-trace="${AJ('packs', 'trace')}" aria-label="בחירת קובץ MP3 לבדיקה"><div class="mt-2" data-pack-trace-out role="status" aria-live="polite"></div>`);
   const list = card(`קבצים שהוכנו (${rows.length})`, rows.length ? table(['תאריך', 'לקוח', 'תוכן', 'אלבומים', 'גודל', 'מצב', 'זמן הכנה', 'שירים מסומנים', 'הורדות'], rows.map((r) => {
@@ -18,7 +21,7 @@ ${open ? actBtn(AJ('packs', 'open', 0), 'חזרה למצב ניסיון', 'לה�
       r.status === 'building' ? `${r.done} מתוך ${r.total}` : String(r.total), v.bytes ? `<span dir="ltr">${sizeText(v.bytes)}</span>` : '', badge(s[0], s[1]) + (r.error && r.status !== 'ready' ? `<div class="small text-muted" dir="ltr">${esc(r.error)}</div>` : '') + (i.missing?.length ? `<div class="small text-danger">חסרים: ${esc(i.missing.join(', '))}</div>` : ''),
       i.seconds != null ? `${i.seconds} שנ׳` : '', i.songs != null ? `${i.marked} מתוך ${i.songs}` : '', String(r.downloads)];
   })) : '<p class="text-muted mb-0">עדיין לא הוכנו קבצים.</p>');
-  return state + trace + list;
+  return state + trial + trace + list;
 }
 export async function packsOpenSave(on: number) {
   const value = on === 1 ? '1' : '0';
