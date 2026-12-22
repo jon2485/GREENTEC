@@ -45,8 +45,8 @@
 .gt-pack-bar[hidden] { display: none; }
 .gt-pack-bar i { display: block; height: 100%; width: 4%; border-radius: 6px; background: #8f9c1a; transition: width .5s ease; }
 .gt-pack .gt-pack-go { flex: none; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
-.gt-pack .gt-pack-go, .gt-pack .gt-pack-go:visited { background: #2a2b2c !important; border-color: #2a2b2c !important; color: #cadb2d !important; }
-.gt-pack .gt-pack-go:hover, .gt-pack .gt-pack-go:focus-visible { background: #000 !important; border-color: #000 !important; color: #dcee3a !important; }
+.gt-pack .gt-pack-go, .gt-pack .gt-pack-go:visited { background: #2a2b2c; border-color: #2a2b2c; color: #cadb2d; }
+.gt-pack .gt-pack-go:hover, .gt-pack .gt-pack-go:focus-visible { background: #000; border-color: #000; color: #dcee3a; }
 .gt-pack.is-busy .gt-pack-go { opacity: .6; cursor: default; }
 .dr-pick { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0 -8px; cursor: pointer; }
 .dr-pick input { width: 22px; height: 22px; accent-color: #2a2b2c; cursor: pointer; }
