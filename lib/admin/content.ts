@@ -193,7 +193,7 @@ export async function dashboard(user?: { id: number }, sp: Record<string, string
     user ? jget<Recent[]>(`admin_recent_${user.id}`, []) : Promise.resolve([] as Recent[]), jget<CalEvent[]>('admin_calendar', []),
   ]);
   // template-style stat tiles: big number, label, line icon and a thin coloured bar (today against the 30-day daily average)
-  const tile = (n: string, l: string, href: string, icon = 'chart', pct = 0, color = 'lime') => `<div class="col-6 col-xl-3"><a class="adm-tile" href="${href}"><i class="adm-tile-i icon-${icon}" aria-hidden="true"></i><div class="adm-tile-n">${n}</div><div class="adm-tile-l">${l}</div><div class="adm-tile-bar ${color}"><span style="width:${Math.max(3, Math.min(100, Math.round(pct)))}%"></span></div></a></div>`;
+  const tile = (n: string, l: string, href: string, icon = 'chart', pct = 0, color = 'lime') => `<div class="col-6 col-xl-3"><a class="adm-tile t-${color}" href="${href}"><i class="adm-tile-i icon-${icon}" aria-hidden="true"></i><div class="adm-tile-n">${n}</div><div class="adm-tile-l">${l}</div><div class="adm-tile-bar ${color}"><span style="width:${Math.max(3, Math.min(100, Math.round(pct)))}%"></span></div></a></div>`;
   // revenue per day, last 30 days (Israel time)
   const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
   const days: { k: string; sum: number; n: number }[] = [];

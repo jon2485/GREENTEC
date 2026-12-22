@@ -431,3 +431,24 @@ tr.dragging { opacity: .4; }
 .cust-ord ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
 .cust-ord li { padding: 2px 0; }
 @media (max-width: 575px) { .cust-stats { grid-template-columns: repeat(2, 1fr); } .cust-dlg { padding: 16px 14px; } }
+
+/* Owner 2026-12-22: dashboard text and elements more emphasised – bold dark numbers, darker labels,
+   icons and a side stripe in the tile colour, thicker progress bars, clearer card edges */
+.adm-tile { --tc: var(--lime-2); border: 1px solid #dfe4ea; border-right: 5px solid var(--tc); border-radius: 6px; box-shadow: 0 2px 6px rgba(43,56,78,.08); }
+.adm-tile.t-blue { --tc: var(--blue); } .adm-tile.t-yellow { --tc: #e0ac1c; } .adm-tile.t-red { --tc: var(--red); }
+.adm-tile.t-purple { --tc: var(--purple); } .adm-tile.t-teal { --tc: var(--teal); }
+.adm-tile-n { font-weight: 700; color: #1f2a3c; letter-spacing: -.3px; }
+.adm-tile-l { color: #3d4a5c; font-weight: 600; font-size: 14px; }
+.adm-tile-i { color: var(--tc); opacity: .9; }
+.adm-tile-bar { height: 6px; border-radius: 3px; background: #e6eaf0; overflow: hidden; }
+.adm-tile-bar span { border-radius: 3px; }
+.adm-content:has(.adm-tile) .adm-card { border: 1px solid #dfe4ea; border-radius: 6px; box-shadow: 0 2px 6px rgba(43,56,78,.08); }
+.adm-content:has(.adm-tile) .adm-card .card-title { font-size: 18px; font-weight: 800; color: #1f2a3c; }
+.adm-content:has(.adm-tile) .adm-card .card-title::before { width: 5px; height: 22px; }
+.adm-content:has(.adm-tile) .adm-card .adm-table td { color: #2b384e; }
+.adm-content:has(.adm-tile) .adm-card .adm-table th { color: #1f2a3c; font-weight: 700; }
+@media (max-width: 991.98px) {
+  .adm-tile-n { font-size: 24px; }
+  .adm-tile-l { font-size: 13px; }
+  .adm-tile-i { font-size: 24px; }
+}
