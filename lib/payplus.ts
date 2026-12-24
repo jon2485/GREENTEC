@@ -2,7 +2,7 @@
 //   PAYPLUS_API_KEY, PAYPLUS_SECRET_KEY, PAYPLUS_PAGE_UID, PAYPLUS_ENV = staging (test terminal, default) | production
 // Flow: /api/payplus/start → PaymentPages/generateLink → the customer pays on PayPlus → PayPlus calls
 // /api/payplus/callback (signed: HMAC-SHA256 of the body with the secret key, base64, header "hash") and sends the
-// customer back to /pay/{id}. An order is marked paid only after PayPlus itself confirms the transaction (IPN query)
+// customer back through /api/payplus/return to /pay/{id}. An order is marked paid only after PayPlus itself confirms the transaction (IPN query)
 // and the amount equals the order total – never on the word of a redirect or an unsigned request.
 import crypto from 'node:crypto';
 
@@ -32,7 +32,7 @@ export async function createPaymentLink(o: { id: number; total: any; firstName: 
   const j = await call('PaymentPages/generateLink', {
     payment_page_uid: env('PAYPLUS_PAGE_UID'), charge_method: 1, amount, currency_code: 'ILS', language_code: 'he',
     sendEmailApproval: true, sendEmailFailure: false,
-    refURL_success: `${site}/pay/${o.id}?pp=1`, refURL_failure: `${site}/pay/${o.id}?fail=1`, refURL_cancel: `${site}/pay/${o.id}?fail=1`,
+    refURL_success: `${site}/api/payplus/return?order=${o.id}`, refURL_failure: `${site}/pay/${o.id}?fail=1`, refURL_cancel: `${site}/pay/${o.id}?fail=1`,
     refURL_callback: `${site}/api/payplus/callback`, send_failure_callback: false,
     more_info: String(o.id), more_info_2: 'greentec',
     customer: { customer_name: `${o.firstName} ${o.lastName}`.trim() || o.email, email: o.email, ...(String(o.phone || '').replace(/\D/g, '').length >= 9 ? { phone: String(o.phone).replace(/[^\d+]/g, '') } : {}) },

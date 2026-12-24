@@ -330,3 +330,12 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   not show it; title / artist / album / picture / sound are byte-identical (+47 bytes). MP3s without an ID3v2 tag stay unmarked.
   Which order a song is from: the same admin screen (checked in the browser, nothing is uploaded).
 - Tests: `cd services/packer && npm test`.
+
+## 24. After the payment (2026-12-24)
+
+- Cookies can be changed only in a route handler, never while a page renders. PayPlus sends the customer back to
+  `/api/payplus/return?order=` (settles with PayPlus, empties the cart, then `/pay/<id>?pp=1`). `/pay/[id]` only reads.
+- `completeOrder` → `afterPayment` (`lib/orders.ts`): every step is on its own (`step()`); one that fails is logged
+  (`completeOrder <order> <step>`) and the rest still run. Download rights are inserted with `skipDuplicates`.
+- `instrumentation.ts` + `lib/finishCutOrder.ts`: one-time completion of order 44634 (Setting `finished_order_44634`). Can be deleted.
+- /signup returns to `next` (the checkout), like /login.

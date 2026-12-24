@@ -7,7 +7,6 @@ import { testPayments } from '@/lib/payments';
 import { orderDetailHtml } from '@/lib/orderView';
 import { payplusReady, payplusLive, settleOrder } from '@/lib/payplus';
 import { paypalReady } from '@/lib/paypal';
-import { saveCart } from '@/lib/cart';
 import { getSettings } from '@/lib/settings';
 import { parseScripts, trackingEnabled } from '@/lib/headerCodes';
 import { parseGaEvents, gaFor, gaScript } from '@/lib/gaEvents';
@@ -45,9 +44,11 @@ export default async function Pay({ params, searchParams }: { params: Promise<{ 
   const u = await currentUser(); const id = +(await params).id; const sp = await searchParams;
   let o = await db.order.findUnique({ where: { id }, include: { items: true } });
   if (!u || !o || o.userId !== u.id) notFound();
-  // back from PayPlus: confirm with PayPlus now (the server notice may arrive a moment later)
+  // back from PayPlus and still not marked (the server notice may be a moment late): ask PayPlus again. Never touch cookies here –
+  // Next.js throws while a page renders, and a customer who had just paid then saw "לתשלום"; the cart is emptied in /api/payplus/return
   if (o.paymentStatus !== 'completed' && o.payRequestUid && payplusReady() && sp.pp) {
-    try { if ((await settleOrder(o.id)) === 'paid') { await saveCart([]); o = (await db.order.findUnique({ where: { id }, include: { items: true } }))!; } } catch (e) { console.error('payplus settle', o.id, String(e).slice(0, 200)); }
+    try { await settleOrder(o.id); } catch (e) { console.error('payplus settle', o.id, String(e).replace(/\s+/g, ' ').slice(0, 300)); }
+    o = (await db.order.findUnique({ where: { id }, include: { items: true } }))!;
   }
   const digital = o.items.some((i) => i.mode === 'digital' || i.mode === 'both');
   const body = o.paymentStatus === 'completed'
