@@ -27,32 +27,34 @@ export async function vendorSales(userId: number, q: { from?: string; to?: strin
 /** Up to when a supplier has seen his sales (owner 2026-12-24: "how many orders he has not viewed, and a link to them").
  *  sales = his last visit to "רכישות למוצרים שלי". No such visit is recorded: 'login' = his last sign-in before the log started
  *  (he may have looked at his sales then), 'log' = he signed in later without opening them → since the log started,
- *  'never' = he was never on the site → every sale is new to him (since = null). */
+ *  'none' = he has not signed in to this site → everything sold since it went live. Only this site counts: the legacy dates that were
+ *  copied to User.lastSeen are ignored (owner 2026-12-24: "the old site is not interesting, only the new one"). */
 const LOG_START = new Date('2026-12-21T19:00:00+02:00');
-export type VendorSeen = { login: Date | null; sales: Date | null; since: Date | null; why: 'sales' | 'login' | 'log' | 'never' };
+export const GO_LIVE = new Date('2026-12-17T14:04:00+02:00');
+export type VendorSeen = { login: Date | null; sales: Date | null; since: Date; why: 'sales' | 'login' | 'log' | 'none' };
 export async function vendorSeen(ids: number[]): Promise<Map<number, VendorSeen>> {
   const [users, last] = await Promise.all([
     db.user.findMany({ where: { id: { in: ids } }, select: { id: true, lastSeen: true } }),
     db.userActivity.groupBy({ by: ['userId', 'kind'], where: { userId: { in: ids } }, _max: { at: true } }),
   ]);
-  return new Map(users.map((u) => {
+  return new Map(users.map((u): [number, VendorSeen] => {
     const mine = last.filter((l) => l.userId === u.id);
     const sales = mine.find((l) => l.kind === 'sales')?._max.at || null;
-    const login = [u.lastSeen, ...mine.map((l) => l._max.at)].filter((d): d is Date => !!d).sort((a, b) => +b - +a)[0] || null;
-    const why = sales ? 'sales' : !login ? 'never' : login < LOG_START ? 'login' : 'log';
-    return [u.id, { login, sales, why, since: why === 'sales' ? sales : why === 'login' ? login : why === 'log' ? LOG_START : null }];
+    const login = [u.lastSeen, ...mine.map((l) => l._max.at)].filter((d): d is Date => !!d && d >= GO_LIVE).sort((a, b) => +b - +a)[0] || null;
+    if (sales) return [u.id, { login, sales, why: 'sales', since: sales }];
+    return [u.id, login ? (login < LOG_START ? { login, sales, why: 'login', since: login } : { login, sales, why: 'log', since: LOG_START }) : { login, sales, why: 'none', since: GO_LIVE }];
   }));
 }
 /** Orders (and their lines) paid after that moment, for all the suppliers in one query. The same lines as vendorSales({ after }).
  *  null = could not be counted (logged); the screens then show "–" and still open. */
 export async function vendorUnseen(seen: Map<number, VendorSeen>): Promise<Map<number, { orders: number; lines: number }> | null> {
   if (!seen.size) return new Map();
-  const vals = [...seen].map(([id, s]) => `(${Math.trunc(id)},${s.since ? (+s.since / 1000).toFixed(3) : 'NULL'}::numeric)`).join(','); // numbers only
+  const vals = [...seen].map(([id, s]) => `(${Math.trunc(id)},${(+s.since / 1000).toFixed(3)}::numeric)`).join(','); // numbers only
   try {
   const rows: { id: number; orders: number; lines: number }[] = await db.$queryRawUnsafe(`SELECT v.id::int AS id, COUNT(DISTINCT o.id)::int AS orders, COUNT(*)::int AS lines
     FROM (VALUES ${vals}) AS v(id, since) JOIN "Product" p ON p."vendorUserId" = v.id JOIN "OrderItem" i ON i."productId" = p.id AND NOT i."vendorHidden"
     JOIN "Order" o ON o.id = i."orderId" WHERE o."paymentStatus" = 'completed' AND NOT o.deleted${process.env.STAGING === '1' ? '' : ' AND NOT o."isTest"'}
-    AND (v.since IS NULL OR EXTRACT(EPOCH FROM o."paidAt")::numeric > v.since) GROUP BY v.id`);
+    AND EXTRACT(EPOCH FROM o."paidAt")::numeric > v.since GROUP BY v.id`);
   return new Map(rows.map((r) => [r.id, { orders: r.orders, lines: r.lines }]));
   } catch (e) { console.error('[vendorUnseen]', e instanceof Error ? e.message : e); return null; }
 }

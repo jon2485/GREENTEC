@@ -375,12 +375,14 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 
 - Dashboard → "הספקים – כניסות וצפייה במכירות": column "הזמנות שעוד לא ראה" = number of paid orders since his last visit to "רכישות למוצרים שלי";
   the number links to his user card → הזמנות ספק with `sp_unseen=1` (only those orders).
-- `lib/vendors.ts`: `vendorSeen()` decides since when (no recorded visit → his last sign-in before 21.12.2026, when the log started; never on the
-  site → all his orders), `vendorUnseen()` counts for all the suppliers in one query, `vendorSales({ after })` lists the same lines.
+- `lib/vendors.ts`: `vendorSeen()` decides since when (no recorded visit → his last sign-in before 21.12.2026, when the log started; not signed in to
+  the new site → since go-live), `vendorUnseen()` counts for all the suppliers in one query, `vendorSales({ after })` lists the same lines.
 - A refresh of the sales page within 15 minutes is one visit, but moves its time forward (`lib/activity.ts`).
 - "לא להציג לספק" (owner 2026-12-24): a button per order in user card → הזמנות ספק (`orders/vendor_hide_order/{order}`, `hideVendorOrder`): sets
   `OrderItem.vendorHidden` on every line of that order that belongs to this supplier (never another supplier's). The row stays on the screen with
   "להציג שוב"; later it is under "הזמנות שלא מוצגות לספק (n)" (`sp_hidden=1`). Same field as "לא להציג לאמן" in the order, so it also leaves the report.
+- Only the new site counts (owner 2026-12-24: "the old site is not interesting"): sign-ins before `GO_LIVE` (17.12.2026, copied from the legacy site) are ignored –
+  "עוד לא נכנס" – and a supplier who has not signed in yet is counted from go-live. No recorded sales view = "לא נרשמה", never "אף פעם".
 
 ## 30. Tracking link for the customer (2026-12-24, owner: "we enter a link the customer can click and follow")
 

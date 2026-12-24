@@ -85,7 +85,7 @@ test.describe('משתמש ספק', () => {
     await db.product.updateMany({ where: { id: { in: [p1.id, p2.id] } }, data: { vendorUserId: vendor.id } });
     const mk = (n: string, at: number, pids: number[], extra: any = {}) => db.order.create({ data: { paymentStatus: 'completed', paidAt: new Date(at), total: 20, orderNumber: `${tag}-${n}`, ...extra, items: { create: pids.map((id) => ({ productId: id, name: 'מוצר ' + id, mode: 'digital', quantity: 1, price: 10 })) } } });
     try {
-      await mk('old', now - 40 * 24 * H, [p1.id]); await mk('mid', now - 5 * H, [p1.id]); await mk('new', now - H, [p1.id, p2.id]);
+      await mk('old', +new Date('2026-11-14T10:00:00Z'), [p1.id]); await mk('mid', now - 5 * H, [p1.id]); await mk('new', now - H, [p1.id, p2.id]);
       await mk('unpaid', now - H, [p1.id], { paymentStatus: 'pending', paidAt: null }); await mk('test', now - H, [p1.id], { isTest: true });
       const hidden = await mk('hidden', now - H, [p1.id]); await db.orderItem.updateMany({ where: { orderId: hidden.id }, data: { vendorHidden: true } });
       const ctx = await browser.newContext(); const a = await ctx.newPage(); await loginAdmin(a);
@@ -102,9 +102,12 @@ test.describe('משתמש ספק', () => {
       const visit = (kind: string, at: number) => db.userActivity.create({ data: { userId: vendor.id, kind, at: new Date(at) } });
       await db.userActivity.deleteMany({ where: { userId: vendor.id } });
       await db.user.update({ where: { id: vendor.id }, data: { lastSeen: null } });
-      await check(['old', 'mid', 'new'], 4);                                           // never on the site: all of them
-      await db.user.update({ where: { id: vendor.id }, data: { lastSeen: new Date('2026-12-10T10:00:00Z') } });
-      await check(['mid', 'new'], 3);                                                  // signed in before the log started
+      const row = a.locator('.adm-vact tbody tr', { hasText: 'ספק צפיות' }).last();
+      await check(['mid', 'new'], 3); await a.goto('/admin'); await expect(row).toContainText('עוד לא נכנס');   // never signed in: what was sold since go-live
+      await db.user.update({ where: { id: vendor.id }, data: { lastSeen: new Date('2026-12-10T10:00:00Z') } });  // a legacy-site date does not count
+      await check(['mid', 'new'], 3); await a.goto('/admin'); await expect(row).toContainText('עוד לא נכנס'); await expect(row).not.toContainText('10.12.2026');
+      await db.user.update({ where: { id: vendor.id }, data: { lastSeen: new Date('2026-12-18T10:00:00Z') } });  // on this site, before the log started
+      await check(['mid', 'new'], 3); await a.goto('/admin'); await expect(row).toContainText('18.12.2026'); await expect(row).not.toContainText('עוד לא נכנס');
       await visit('sales', now - 3 * H); await check(['new'], 2);                      // since his last look at the sales
       await a.locator('.adm-unseen a').first().click(); await expect(a.locator('#usr-supplier table.adm-table tbody tr')).toHaveCount(4); // "כל ההזמנות שלו"
       await a.locator('#usr-supplier a', { hasText: 'רק הזמנות שהספק עוד לא ראה (1)' }).click(); await expect(a.locator('#usr-supplier table.adm-table tbody tr')).toHaveCount(2);
