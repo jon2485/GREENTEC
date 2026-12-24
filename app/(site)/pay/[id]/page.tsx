@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
+import { canSeeOrder } from '@/lib/guest';
 import { esc } from '@/lib/render';
 import { money } from '@/lib/format';
 import { testPayments } from '@/lib/payments';
@@ -40,10 +41,14 @@ ${payplusReady() ? `<div class="gt-paybox"><h5>מעדיפים לשלם עכשי�
   return payplusReady() ? `<div class="gt-paybox"><h5>${svgCard} תשלום מאובטח בכרטיס אשראי</h5><p>${money(o.total)} · התשלום מתבצע בדף המאובטח של PayPlus${payplusLive() ? '' : ' (מסוף בדיקות – כרטיסי ניסיון בלבד)'}. פרטי הכרטיס לא נשמרים באתר.</p><div class="gt-pay-alt">${cardBtn(o.id, 'לתשלום')}${paypalBtn(o.id)}</div></div>` : '';
 }
 
+// after buying without signing in: the files are open here; the same order also waits in the account of that e-mail
+const guestAfter = (o: { email: string }, digital: boolean) => `<div class="gt-guest-after"><b>ההזמנה שמורה בחשבון על שם <span dir="ltr">${esc(o.email)}</span></b><p>${digital ? 'את הקבצים אפשר להוריד כאן, מהמכשיר הזה, במשך 7 ימים. כדי להוריד גם בהמשך או ממכשיר אחר' : 'כדי לעקוב אחרי ההזמנה בכל זמן'}, בוחרים סיסמה פעם אחת:</p><form method="post" action="/api/auth/forgot"><input type="hidden" name="email" value="${esc(o.email)}"><button class="btn btn-secondary-outline">שלחו לי קישור לבחירת סיסמה</button></form></div>`;
+
 export default async function Pay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const u = await currentUser(); const id = +(await params).id; const sp = await searchParams;
   let o = await db.order.findUnique({ where: { id }, include: { items: true } });
-  if (!u || !o || o.userId !== u.id) notFound();
+  if (!o || !(await canSeeOrder(o, u))) notFound();
+  const guest = !(u && o.userId === u.id); // bought without signing in
   // back from PayPlus and still not marked (the server notice may be a moment late): ask PayPlus again. Never touch cookies here –
   // Next.js throws while a page renders, and a customer who had just paid then saw "לתשלום"; the cart is emptied in /api/payplus/return
   if (o.paymentStatus !== 'completed' && o.payRequestUid && payplusReady() && sp.pp) {
@@ -52,7 +57,7 @@ export default async function Pay({ params, searchParams }: { params: Promise<{ 
   }
   const digital = o.items.some((i) => i.mode === 'digital' || i.mode === 'both');
   const body = o.paymentStatus === 'completed'
-    ? `<h1 class="header-text text-center">תודה! ההזמנה התקבלה</h1><p class="subheader-text text-center">אישור נשלח גם למייל שלך</p>${await orderDetailHtml(o as any, { viewer: u })}<p class="go-after">${digital ? '<a class="btn btn-primary" href="/account?tab=downloads">להורדות שלי</a>' : ''}<a class="btn btn-secondary-outline" href="/account?tab=orders">להזמנות שלי</a></p>`
+    ? `<h1 class="header-text text-center">תודה! ההזמנה התקבלה</h1><p class="subheader-text text-center">אישור נשלח גם למייל שלך</p>${await orderDetailHtml(o as any, { viewer: guest ? null : u })}${guest ? guestAfter(o, digital) : `<p class="go-after">${digital ? '<a class="btn btn-primary" href="/account?tab=downloads">להורדות שלי</a>' : ''}<a class="btn btn-secondary-outline" href="/account?tab=orders">להזמנות שלי</a></p>`}`
     : `<h1 class="header-text">${o.paymentMethod === 1 || o.paymentMethod === 3 || (o.paymentMethod === 2 && !paypalReady()) ? 'ההזמנה התקבלה' : 'תשלום על הזמנה ' + o.id}</h1><p class="subheader-text">${o.paymentMethod === 1 || o.paymentMethod === 3 || (o.paymentMethod === 2 && !paypalReady()) ? `מספר הזמנה ${o.id} · ` : ''}לתשלום: ${money(o.total)}</p>${sp.fail ? '<p class="gt-flash err">התשלום בוטל. אפשר לנסות שוב.</p>' : ''}
 ${sp.pp && o.paymentStatus !== 'completed' ? '<p class="gt-flash">התשלום מתעדכן… אם שילמת, ההזמנה תסומן כשולמה בתוך דקה. <a href="?pp=1">רענון</a></p>' : ''}${sp.err === 'gateway' ? '<p class="gt-flash err">לא הצלחנו לפתוח את דף התשלום. נסה שוב בעוד רגע.</p>' : ''}
 ${await methodBox(o)}<div class="card custom-card"><div class="card-body">${testPayments() ? '<h5 class="card-title">סליקה בסביבת בדיקה</h5><p>זה מסך סליקה מדומה, בלי חיוב.</p>' : '<h5 class="card-title">פרטי ההזמנה</h5>'}

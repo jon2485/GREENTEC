@@ -3,12 +3,13 @@ import { publicOrigin } from '@/lib/origin';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
+import { canSeeOrder } from '@/lib/guest';
 import { payplusReady, createPaymentLink } from '@/lib/payplus';
 
 export async function POST(req: Request) {
   const u = await currentUser(); const f = await req.formData(); const id = +String(f.get('order') || 0);
   const o = id ? await db.order.findUnique({ where: { id } }) : null;
-  if (!u || !o || o.userId !== u.id) return NextResponse.redirect(new URL('/account?tab=orders', publicOrigin(req)), 303);
+  if (!o || !(await canSeeOrder(o, u))) return NextResponse.redirect(new URL('/account?tab=orders', publicOrigin(req)), 303);
   if (o.paymentStatus === 'completed') return NextResponse.redirect(new URL(`/pay/${o.id}`, publicOrigin(req)), 303);
   if (!payplusReady()) return NextResponse.redirect(new URL(`/pay/${o.id}?err=gateway`, publicOrigin(req)), 303);
   try {

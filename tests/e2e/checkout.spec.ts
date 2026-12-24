@@ -92,11 +92,13 @@ test.describe('קנייה מלאה', () => {
     clean(watch, 'cart');
   });
 
-  test('קופה בלי התחברות מפנה להתחברות', async ({ page }) => {
+  test('קופה בלי התחברות נפתחת, עם אפשרות להתחבר', async ({ page }) => {
     const p = await db.product.findFirst({ where: { status: 1, digitalPrice: { not: null }, variantsJson: '' } });
     await page.request.post('/api/cart', { data: { id: p!.id, mode: 'digital', qty: 1 } });
     await page.goto('/checkout');
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(/\/checkout/);
+    await expect(page.locator('.gt-guest')).toBeVisible();
+    await expect(page.locator('input[name="email"]').first()).toHaveValue('');
   });
 });
 

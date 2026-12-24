@@ -4,6 +4,7 @@ import { publicOrigin } from '@/lib/origin';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
+import { canSeeOrder } from '@/lib/guest';
 import { payplusReady, settleOrder } from '@/lib/payplus';
 import { saveCart } from '@/lib/cart';
 
@@ -15,6 +16,6 @@ export async function GET(req: Request) {
   let paid = false;
   try { const r = payplusReady() ? await settleOrder(o.id) : 'none'; paid = r === 'paid' || r === 'already'; }
   catch (e) { console.error('payplus return', o.id, String(e).replace(/\s+/g, ' ').slice(0, 300)); }
-  if (paid && u && u.id === o.userId) await saveCart([]).catch(() => {});
+  if (paid && (await canSeeOrder(o, u))) await saveCart([]).catch(() => {});
   return NextResponse.redirect(new URL(`/pay/${o.id}?pp=1`, site), 303);
 }

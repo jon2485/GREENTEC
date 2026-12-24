@@ -3,13 +3,14 @@ import { publicOrigin } from '@/lib/origin';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
+import { canSeeOrder } from '@/lib/guest';
 import { paypalReady, paypalStart } from '@/lib/paypal';
 
 export async function POST(req: Request) {
   const u = await currentUser(); const f = await req.formData(); const id = +String(f.get('order') || 0);
   const o = id ? await db.order.findUnique({ where: { id } }) : null;
   const site = publicOrigin(req);
-  if (!u || !o || o.userId !== u.id) return NextResponse.redirect(new URL('/account?tab=orders', site), 303);
+  if (!o || !(await canSeeOrder(o, u))) return NextResponse.redirect(new URL('/account?tab=orders', site), 303);
   if (o.paymentStatus === 'completed') return NextResponse.redirect(new URL(`/pay/${o.id}`, site), 303);
   if (!paypalReady()) return NextResponse.redirect(new URL(`/pay/${o.id}?err=gateway`, site), 303);
   try {
