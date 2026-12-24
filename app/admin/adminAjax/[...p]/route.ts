@@ -88,6 +88,7 @@ async function handle(mod: string, action: string, id: number, f: FormData, url:
     case 'orders/save_customer': return O.orderSaveCustomer(id, f) as Promise<R>;
     case 'orders/save_items': return O.orderSaveItems(id, f) as Promise<R>;
     case 'orders/customer': return O.customerCard(id) as Promise<R>;
+    case 'orders/phone_done': return (await import('@/lib/admin/phoneOrders')).phoneDone(id, String(user?.name || '')) as Promise<R>;
     case 'orders/vendor_hide': { const itemId = Number(f.get('item_id')) || id; if (!itemId) return err('חסר מזהה'); const on = f.get('on') === '1'; await db.orderItem.update({ where: { id: itemId }, data: { vendorHidden: on } }); return ok(on ? 'השורה לא תוצג לאמן' : 'השורה תוצג לאמן', { item_id: itemId }); }
     case 'orders/invoice': { const r = await (await import('@/lib/greenInvoice')).issueInvoice(id, { force: f.get('force') === '1' }); return r.ok ? ok(r.message, { reload: true }) : err(r.message); }
     case 'orders/add_memo': { const t = String(f.get('text') || '').trim(); if (!t) return err('הערה ריקה'); await db.orderMemo.create({ data: { orderId: id, text: t } }); const sent = f.get('notify') === '1' ? await (await import('@/lib/orderMail')).mailMemo(id, t) : false; return ok('ההערה נוספה' + (sent ? ' ונשלחה ללקוח במייל' : f.get('notify') === '1' ? ' (המייל לא נשלח)' : ''), { reload: true }); }
@@ -202,6 +203,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ p: strin
   if (mod === 'admin' && action === 'logout') { await clearSession(); return NextResponse.redirect(new URL('/admin', publicOrigin(req))); }
   const user = await requireAdmin();
   if (!user) return NextResponse.json(err('נדרשת התחברות'), { status: 401 });
+  // "תשלום בטלפון" orders waiting for a call – asked every minute by every open admin screen
+  if (k(mod, action) === 'orders/phone_alert') return NextResponse.json(ok('', await (await import('@/lib/admin/phoneOrders')).phoneAlert()));
   if (k(mod, action) === 'products/lookup') return NextResponse.json(await handle(mod, action, id, new FormData(), url, user));
   if (k(mod, action) === 'media/list') { // "בחירה": images already in the bucket
     if (!storageReady()) return NextResponse.json({ items: [] });

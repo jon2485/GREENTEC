@@ -427,3 +427,25 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { va
   });
   window.addEventListener('scroll', hide, true);
 })();
+
+// ---- phone orders waiting for a call: checked once a minute, so the box appears without refreshing the screen ----
+(function () {
+  var box = document.getElementById('admPhone'); if (!box) return;
+  var title = document.title;
+  function show(n) {
+    document.title = n ? '(' + n + ') ' + title : title;
+    document.querySelectorAll('[data-phone-n]').forEach(function (e) { e.textContent = n; e.hidden = !n; });
+  }
+  show(+box.dataset.count || 0);
+  function check() {
+    fetch('/admin/adminAjax/orders/phone_alert', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || d.status !== 'success') return;
+      if (+box.dataset.count === d.count && +box.dataset.last === d.last) return;
+      var isNew = d.last > (+box.dataset.last || 0);
+      box.dataset.count = d.count; box.dataset.last = d.last; box.innerHTML = d.html; show(d.count);
+      if (isNew && d.count && window.__admToast) window.__admToast('הזמנה טלפונית חדשה ממתינה לשיחה', false); // no jump: somebody may be typing
+    }).catch(function () {});
+  }
+  setInterval(check, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+})();

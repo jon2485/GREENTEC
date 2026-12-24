@@ -349,3 +349,11 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   but the browser is **not** signed in to it: `lib/guest.ts` sets a signed cookie (`gt_guest`, 7 days, last 10 orders) with the numbers of
   the orders made in this browser. It opens only their pay page and their downloads. No link that can be passed on (owner's rule).
 - Every place that shows or pays an order asks `canSeeOrder()`; downloads ask `guestDownload()`. Never show anything else of the account.
+
+## 26. Phone orders alert in the admin (2026-12-24, owner)
+
+- `lib/admin/phoneOrders.ts`: an order with "תשלום בטלפון" that is still "ממתין לתשלום" shows in a red box above every admin screen (with the
+  list on the dashboard and the orders list, one line elsewhere), a red number on הזמנות (menu, phone bottom bar) and in the browser tab,
+  "להתקשר ללקוח" in the orders list and on the order. Open screens ask `orders/phone_alert` once a minute.
+- "טיפלתי" adds an order memo (`PHONE_DONE`) and changes nothing else; any other payment status ends the alert too. Old-site orders are not counted.
+- No e-mail is sent for an order before it is paid (phone, bank transfer).
