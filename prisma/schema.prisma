@@ -710,3 +710,17 @@ model UserActivity {
   @@index([userId, at])
   @@index([at])
 }
+
+// Mail the provider could not take (outage, timeout): sent again by lib/mailQueue.ts until expiresAt.
+model MailQueue {
+  id        Int      @id @default(autoincrement())
+  to        String
+  subject   String
+  html      String
+  text      String   @default("")
+  tries     Int      @default(0)
+  nextAt    DateTime @default(now())
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([nextAt])
+}

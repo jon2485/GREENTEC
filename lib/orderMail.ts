@@ -145,7 +145,7 @@ ${button(`${SITE}/admin?am=orders&ac=view&id=${o.id}`, 'לצפייה בהזמנ�
     let any = false;
     for (const to of tos) {
       const r = await sendMailDetailed(to, `הזמנה חדשה ${num(o)} – ${money(o.total)}`, wrap('הזמנה חדשה באתר', body), '').catch((e) => ({ ok: false, error: String(e) }));
-      console.log('[mail] shop new-order notice', o.id, to.split('@')[1], r.ok ? 'sent' : 'FAILED ' + String((r as any).status || '') + ' ' + String((r as any).error || '').slice(0, 200));
+      console.log('[mail] shop new-order notice', o.id, to.split('@')[1], r.ok ? 'sent' : (r as any).queued ? 'kept for another try' : 'FAILED ' + String((r as any).status || '') + ' ' + String((r as any).error || '').slice(0, 200));
       any = any || r.ok;
     }
     return any;

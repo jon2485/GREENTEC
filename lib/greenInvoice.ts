@@ -57,13 +57,14 @@ export function buildDocument(o: any) {
   const sum = r2(income.reduce((s, i) => s + i.price * i.quantity, 0));
   if (Math.abs(sum - total) >= 0.01) income.push({ description: 'התאמת סכום', quantity: 1, price: r2(total - sum), currency: 'ILS', vatType: 1 }); // edited orders: the document always equals what was charged
   let card: PayCard = {}; try { card = JSON.parse(o.payCard || '{}'); } catch {}
+  // the payment keeps its own date; the document is dated the day it is issued – חשבונית ירוקה refuses a date before its last document
   const paid = israelDate(o.paidAt || new Date());
   const payment: any = o.paymentMethod === 2
     ? { type: 5, date: paid, price: total, currency: 'ILS' }
     : o.paymentMethod === 3 ? { type: 4, date: paid, price: total, currency: 'ILS' }
     : { type: 3, date: paid, price: total, currency: 'ILS', ...(CARD.find(([re]) => re.test(card.brand || ''))?.[1] ? { cardType: CARD.find(([re]) => re.test(card.brand || ''))![1] } : {}), ...(card.last4 ? { cardNum: String(card.last4).slice(-4) } : {}), dealType: (card.payments || 1) > 1 ? 2 : 1, numPayments: card.payments || 1 };
   return {
-    description: String(o.orderNumber || o.id), type: 320, date: paid, lang: 'he', currency: 'ILS', vatType: 0, rounding: false, signed: true,
+    description: String(o.orderNumber || o.id), type: 320, date: israelDate(), lang: 'he', currency: 'ILS', vatType: 0, rounding: false, signed: true,
     attachment: !!email,
     client: { name, ...(email ? { emails: [email] } : {}), ...(o.phone ? { phone: String(o.phone) } : {}), ...(o.address ? { address: streetLine(o) } : {}), ...(o.city ? { city: String(o.city) } : {}), ...(o.zip ? { zip: String(o.zip) } : {}), country: 'IL', add: false },
     income, payment: [payment],

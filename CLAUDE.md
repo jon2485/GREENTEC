@@ -337,5 +337,15 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   `/api/payplus/return?order=` (settles with PayPlus, empties the cart, then `/pay/<id>?pp=1`). `/pay/[id]` only reads.
 - `completeOrder` → `afterPayment` (`lib/orders.ts`): every step is on its own (`step()`); one that fails is logged
   (`completeOrder <order> <step>`) and the rest still run. Download rights are inserted with `skipDuplicates`.
-- `instrumentation.ts` + `lib/finishCutOrder.ts`: one-time completion of order 44634 (Setting `finished_order_44634`). Can be deleted.
+- Mail provider down (timeout, 5xx, non-JSON refusal): the message is kept in `MailQueue` and sent again every few minutes for up to 24 hours
+  (password links 45 minutes) – `lib/mail.ts`, `lib/mailQueue.ts`, started from `instrumentation.ts`.
+- Invoices carry the day they are issued (חשבונית ירוקה refuses a date before its last document); the payment line keeps its own date.
+- `lib/finishCutOrder.ts`: one-time completion of order 44634 (Settings `finished_order_44634*`). Can be deleted.
 - /signup returns to `next` (the checkout), like /login.
+
+## 25. Buying without signing in (2026-12-24, owner approved)
+
+- /checkout opens without an account. The order goes to the account of the typed e-mail (a new one gets an account without a password),
+  but the browser is **not** signed in to it: `lib/guest.ts` sets a signed cookie (`gt_guest`, 7 days, last 10 orders) with the numbers of
+  the orders made in this browser. It opens only their pay page and their downloads. No link that can be passed on (owner's rule).
+- Every place that shows or pays an order asks `canSeeOrder()`; downloads ask `guestDownload()`. Never show anything else of the account.
