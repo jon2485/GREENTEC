@@ -207,6 +207,33 @@ document.addEventListener('change', function (e) {
     .catch(function () { cb.disabled = false; cb.checked = !cb.checked; alert('שגיאה בשמירה'); });
 });
 
+// user card → הזמנות ספק: "לא להציג לספק" / "להציג שוב" on an order. Saved at once; the row stays on the screen, so a mistake is one click to undo.
+(function () {
+  var seq = 0;
+  function set(order, off) { document.querySelectorAll('[data-vs-order="' + order + '"]').forEach(function (c) { c.classList.toggle('is-off', off); }); }
+  function counts() { // the numbers above the list, from the server
+    var n = ++seq;
+    fetch(location.href.split('#')[0], { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (h) {
+      if (!h || n !== seq) return;
+      var doc = new DOMParser().parseFromString(h, 'text/html');
+      document.querySelectorAll('[data-vs]').forEach(function (el) { var f = doc.querySelector('[data-vs="' + el.getAttribute('data-vs') + '"]'); if (f) el.innerHTML = f.innerHTML; });
+    }).catch(function () {});
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-vs-set]'); if (!b) return;
+    var c = b.closest('[data-vs-order]'), order = c.getAttribute('data-vs-order'), off = b.getAttribute('data-vs-set') === '1';
+    if (c.dataset.busy) return;
+    var fd = new FormData(); fd.append('user_id', c.getAttribute('data-vs-user')); fd.append('on', off ? '1' : '0');
+    c.dataset.busy = '1'; b.disabled = true;
+    fetch('/admin/adminAjax/orders/vendor_hide_order/' + order, { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        window.__admToast(d.message || (d.status === 'success' ? 'נשמר' : 'שגיאה'), d.status === 'success');
+        if (d.status === 'success') { set(order, off); counts(); }
+      }).catch(function () { window.__admToast('שגיאה בשמירה', false); })
+      .then(function () { delete c.dataset.busy; b.disabled = false; var o = c.querySelector(c.classList.contains('is-off') ? '.vs-show' : '.vs-hide'); if (o) o.focus({ preventScroll: true }); });
+  });
+})();
+
 // ---- shell: desktop = compact sidebar (remembered), phone/tablet = off-canvas drawer with backdrop, Esc and swipe to close ----
 function admSide(open) {
   var sh = document.getElementById('admShell'); if (!sh) return;

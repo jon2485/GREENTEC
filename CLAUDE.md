@@ -378,3 +378,6 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - `lib/vendors.ts`: `vendorSeen()` decides since when (no recorded visit → his last sign-in before 21.12.2026, when the log started; never on the
   site → all his orders), `vendorUnseen()` counts for all the suppliers in one query, `vendorSales({ after })` lists the same lines.
 - A refresh of the sales page within 15 minutes is one visit, but moves its time forward (`lib/activity.ts`).
+- "לא להציג לספק" (owner 2026-12-24): a button per order in user card → הזמנות ספק (`orders/vendor_hide_order/{order}`, `hideVendorOrder`): sets
+  `OrderItem.vendorHidden` on every line of that order that belongs to this supplier (never another supplier's). The row stays on the screen with
+  "להציג שוב"; later it is under "הזמנות שלא מוצגות לספק (n)" (`sp_hidden=1`). Same field as "לא להציג לאמן" in the order, so it also leaves the report.

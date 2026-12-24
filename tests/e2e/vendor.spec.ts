@@ -106,13 +106,49 @@ test.describe('משתמש ספק', () => {
       await db.user.update({ where: { id: vendor.id }, data: { lastSeen: new Date('2026-12-10T10:00:00Z') } });
       await check(['mid', 'new'], 3);                                                  // signed in before the log started
       await visit('sales', now - 3 * H); await check(['new'], 2);                      // since his last look at the sales
-      await a.locator('.adm-unseen a').click(); await expect(a.locator('#usr-supplier table.adm-table tbody tr')).toHaveCount(4); // "כל ההזמנות שלו"
+      await a.locator('.adm-unseen a').first().click(); await expect(a.locator('#usr-supplier table.adm-table tbody tr')).toHaveCount(4); // "כל ההזמנות שלו"
       await a.locator('#usr-supplier a', { hasText: 'רק הזמנות שהספק עוד לא ראה (1)' }).click(); await expect(a.locator('#usr-supplier table.adm-table tbody tr')).toHaveCount(2);
       await page.goto('/account?tab=sales'); await check([], 0);                       // he opened the page himself
       await mk('later', Date.now(), [p2.id]); await check(['later'], 1);
       await page.reload(); await check([], 0);                                         // a refresh within 15 minutes also counts as seen
       expect(await db.userActivity.count({ where: { userId: vendor.id, kind: 'sales' } })).toBe(2);
       await ctx.close();
+    } finally {
+      await db.order.deleteMany({ where: { orderNumber: { startsWith: tag } } });
+      await db.product.updateMany({ where: { id: { in: [p1.id, p2.id] } }, data: { vendorUserId: null } });
+    }
+  });
+
+  test('כרטיס ספק: "לא להציג לספק" על הזמנה, והחזרה', async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    const now = Date.now(), tag = 'E2E-H' + now;
+    const vendor = await newCustomer(page, { type: 50, name: 'ספק הסתרה' });
+    const [p1, p2, p3] = await db.product.findMany({ where: { status: 1, vendorUserId: null, vendorLegacyId: null }, orderBy: { id: 'asc' }, skip: 60, take: 3 }); // not the products the parallel tests use
+    await db.product.updateMany({ where: { id: { in: [p1.id, p2.id] } }, data: { vendorUserId: vendor.id } });
+    const mk = (n: string, pids: number[]) => db.order.create({ data: { paymentStatus: 'completed', paidAt: new Date(now - 3600e3), total: 20, orderNumber: `${tag}-${n}`, items: { create: pids.map((id) => ({ productId: id, name: 'מוצר ' + id, mode: 'digital', quantity: 1, price: 10 })) } } });
+    try {
+      await mk('a', [p1.id]); const two = await mk('b', [p1.id, p2.id, p3.id]);        // p3 belongs to someone else
+      await db.user.update({ where: { id: vendor.id }, data: { lastSeen: null } }); await db.userActivity.deleteMany({ where: { userId: vendor.id } });
+      const ctx = await browser.newContext(); const a = await ctx.newPage(); await loginAdmin(a);
+      const url = `/admin?am=user&ac=edit_user&id=${vendor.id}`; const box = a.locator('#usr-supplier'), rows = box.locator('table.adm-table tbody tr');
+      await a.goto(url + '&sp_unseen=1#supplier'); await expect(rows).toHaveCount(3); await expect(box.locator('.adm-unseen')).toContainText('2 הזמנות');
+      const mine = rows.filter({ hasText: `${tag}-b` });
+      await mine.first().locator('.vs-hide').click();
+      await expect(mine.locator('.vs-tag:visible')).toHaveCount(2);                    // both of his lines in the order, still on the screen
+      await expect(box.locator('.adm-unseen')).toContainText('הזמנה אחת');             // the numbers follow
+      await expect(box.locator('.adm-unseen')).toContainText('הזמנות שלא מוצגות לספק (1)');
+      const hid = async () => (await db.orderItem.findMany({ where: { orderId: two.id }, orderBy: { id: 'asc' } })).map((i) => [i.productId, i.vendorHidden]);
+      expect(await hid()).toEqual([[p1.id, true], [p2.id, true], [p3.id, false]]);     // never another supplier's line
+      await page.goto('/account?tab=sales'); await expect(page.locator('body')).toContainText(`${tag}-a`); await expect(page.locator('body')).not.toContainText(`${tag}-b`);
+      await a.goto(url + '#supplier'); await expect(rows).toHaveCount(1);
+      await box.locator('a', { hasText: 'הזמנות שלא מוצגות לספק (1)' }).click(); await expect(box).toBeVisible(); await expect(rows).toHaveCount(2);
+      await rows.first().locator('.vs-show').click(); await expect(rows.locator('.vs-hide:visible')).toHaveCount(2);
+      await expect(box.locator('.adm-unseen')).toContainText('אין הזמנות שמוסתרות');
+      expect((await hid()).every(([, h]) => h === false)).toBe(true);
+      await page.goto('/account?tab=sales'); await expect(page.locator('body')).toContainText(`${tag}-b`);
+      const anon = await browser.newContext(); const r = await anon.request.post(`/admin/adminAjax/orders/vendor_hide_order/${two.id}`, { form: { user_id: String(vendor.id), on: '1' } });
+      expect(r.ok() && (await r.json().catch(() => ({}))).status === 'success').toBe(false); expect((await hid()).every(([, h]) => h === false)).toBe(true); // admins only
+      await anon.close(); await ctx.close();
     } finally {
       await db.order.deleteMany({ where: { orderNumber: { startsWith: tag } } });
       await db.product.updateMany({ where: { id: { in: [p1.id, p2.id] } }, data: { vendorUserId: null } });

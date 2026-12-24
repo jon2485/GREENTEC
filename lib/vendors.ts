@@ -10,13 +10,14 @@ export const VENDOR_TYPES = [50, 80]; // 50 = משתמש פרימיום (what th
 export const vendorUsers = () => db.user.findMany({ where: { type: { in: VENDOR_TYPES } }, select: { id: true, name: true, email: true, legacyId: true }, orderBy: { name: 'asc' } });
 
 /** Paid sale lines of the products linked to this user, newest first. */
-export function vendorSalesWhere(userId: number, q: { from?: string; to?: string; after?: Date | null } = {}) {
+/** hidden: true = only the lines the admin took off the supplier's view ("לא להציג לספק" / "לא להציג לאמן"). */
+export function vendorSalesWhere(userId: number, q: { from?: string; to?: string; after?: Date | null; hidden?: boolean } = {}) {
   const paid: any = {}; if (q.from) paid.gte = israelDay(q.from); if (q.to) paid.lte = israelDay(q.to, true); if (q.after) paid.gt = q.after;
   // test orders count only on the staging site (so a test purchase there shows up for the rights holder); never in production
   const test = process.env.STAGING === '1' ? {} : { isTest: false };
-  return { vendorHidden: false, product: { vendorUserId: userId }, order: { paymentStatus: 'completed', deleted: false, ...test, ...(q.from || q.to || q.after ? { paidAt: paid } : {}) } } as const;
+  return { vendorHidden: !!q.hidden, product: { vendorUserId: userId }, order: { paymentStatus: 'completed', deleted: false, ...test, ...(q.from || q.to || q.after ? { paidAt: paid } : {}) } } as const;
 }
-export async function vendorSales(userId: number, q: { from?: string; to?: string; after?: Date | null; page?: number; per?: number } = {}) {
+export async function vendorSales(userId: number, q: { from?: string; to?: string; after?: Date | null; hidden?: boolean; page?: number; per?: number } = {}) {
   const where = vendorSalesWhere(userId, q);
   const per = q.per || 100; const [total, agg] = await Promise.all([db.orderItem.count({ where }), db.orderItem.aggregate({ where, _sum: { quantity: true } })]);
   const pages = Math.max(1, Math.ceil(total / per)); const page = Math.min(Math.max(1, q.page || 1), pages);
@@ -55,6 +56,10 @@ export async function vendorUnseen(seen: Map<number, VendorSeen>): Promise<Map<n
   return new Map(rows.map((r) => [r.id, { orders: r.orders, lines: r.lines }]));
   } catch (e) { console.error('[vendorUnseen]', e instanceof Error ? e.message : e); return null; }
 }
+/** "לא להציג לספק" on a whole order (user card → הזמנות ספק): every line of that order that belongs to this supplier. */
+export const hideVendorOrder = async (userId: number, orderId: number, on: boolean) => (await db.orderItem.updateMany({ where: { orderId, product: { vendorUserId: userId } }, data: { vendorHidden: on } })).count;
+/** How many of his orders are off his view. */
+export const vendorHiddenOrders = async (userId: number) => (await db.orderItem.findMany({ where: vendorSalesWhere(userId, { hidden: true }), distinct: ['orderId'], select: { orderId: true } })).length;
 export const hasVendorProducts = async (userId: number) => (await db.product.count({ where: { vendorUserId: userId } })) > 0;
 /** Date and time as the legacy site prints them: 26/11/2026 20:30 */
 export const dmyhm = (d?: Date | null) => {
