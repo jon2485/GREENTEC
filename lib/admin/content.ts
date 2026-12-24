@@ -4,7 +4,7 @@ import { orderPerson, userPerson } from './personSearch';
 import { db } from '@/lib/db';
 import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, fImage, badge, dt, shekel, tabs as tabsHtml, type Opt } from './ui';
 import { catOpts } from './products';
-import { vendorSalesWhere } from '@/lib/vendors';
+import { vendorSeen, vendorUnseen } from '@/lib/vendors';
 import { parseGaEvents, serializeGaEvents, GA_TYPES, type GaEvent } from '@/lib/gaEvents';
 import { HOME_DEFAULTS, type HomeDesign, TOPBAR_DEFAULT } from '@/lib/homeDesign';
 
@@ -163,26 +163,25 @@ async function vendorActivityCard() {
   const since = new Date(Date.now() - 30 * 864e5);
   const ids = (await db.product.findMany({ where: { vendorUserId: { not: null } }, distinct: ['vendorUserId'], select: { vendorUserId: true } })).map((p) => p.vendorUserId as number);
   if (!ids.length) return '';
-  const [users, last, views30, recent] = await Promise.all([
-    db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, lastSeen: true } }),
-    db.userActivity.groupBy({ by: ['userId', 'kind'], where: { userId: { in: ids } }, _max: { at: true } }),
+  const [users, seen, views30, recent] = await Promise.all([
+    db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } }),
+    vendorSeen(ids),
     db.userActivity.groupBy({ by: ['userId'], where: { userId: { in: ids }, kind: 'sales', at: { gte: since } }, _count: { _all: true } }),
     db.userActivity.findMany({ where: { userId: { in: ids } }, orderBy: { at: 'desc' }, take: 15 }),
   ]);
-  const at = (id: number, kind: string) => last.find((l) => l.userId === id && l.kind === kind)?._max.at || null;
-  const rows = await Promise.all(users.map(async (u) => {
-    const login = [u.lastSeen, at(u.id, 'login'), at(u.id, 'visit'), at(u.id, 'sales')].filter(Boolean).sort((a, b) => +b! - +a!)[0] || null;
-    const sales = at(u.id, 'sales');
-    const unseen = sales ? await db.orderItem.count({ where: { ...(vendorSalesWhere(u.id) as any), order: { ...(vendorSalesWhere(u.id) as any).order, paidAt: { gt: sales } } } }) : null;
-    return { u, login, sales, views: views30.find((v) => v.userId === u.id)?._count._all || 0, unseen };
-  }));
+  const unseen = await vendorUnseen(seen);
+  const rows = users.map((u) => ({ u, ...seen.get(u.id)!, views: views30.find((v) => v.userId === u.id)?._count._all || 0, unseen: unseen ? unseen.get(u.id)?.orders || 0 : null }));
   rows.sort((a, b) => (+(b.sales || 0) - +(a.sales || 0)) || (+(b.login || 0) - +(a.login || 0)));
   const name = (u: { id: number; name: string; email: string }) => `<a href="${A('user', 'edit_user', { id: u.id })}#supplier">${esc(u.name || u.email)}</a>`;
-  const ago = (d: Date | null) => { if (!d) return '<span class="vact-never">אף פעם</span>'; const days = Math.floor((Date.now() - +d) / 864e5); return `${dt(d)}${days === 0 ? ' ' + badge('היום', 'success') : days <= 7 ? ` <small class="text-muted">(לפני ${days} ימים)</small>` : ''}`; };
-  const t = table(['ספק', 'כניסה אחרונה לאתר', 'צפייה אחרונה במכירות', 'צפיות ב־30 יום', 'מכירות שעוד לא ראה'], rows.map((r) => [name(r.u), ago(r.login), ago(r.sales), String(r.views), r.unseen == null ? '<span class="text-muted">–</span>' : r.unseen ? badge(r.unseen.toLocaleString('he-IL'), 'warning') : '0']));
+  const day = (d: Date) => Date.parse(d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' })); // calendar days in Israel
+  const ago = (d: Date | null) => { if (!d) return '<span class="vact-never">אף פעם</span>'; const days = Math.round((day(new Date()) - day(d)) / 864e5); return `${dt(d)}${days === 0 ? ' ' + badge('היום', 'success') : days <= 7 ? ` <small class="text-muted">(${days === 1 ? 'אתמול' : days === 2 ? 'לפני יומיים' : `לפני ${days} ימים`})</small>` : ''}`; };
+  // the number is the link: his sales list, only the orders he has not seen (userEdit, sp_unseen)
+  const SINCE = { sales: '', login: 'מאז הכניסה האחרונה', log: 'מאז 21.12.2026', never: 'כל ההזמנות שלו' };
+  const fresh = (r: (typeof rows)[number]) => r.unseen === null ? '–' : r.unseen ? `<a class="vact-unseen" href="${A('user', 'edit_user', { id: r.u.id, sp_unseen: 1 })}#supplier" aria-label="${r.unseen} הזמנות ש${esc(r.u.name || r.u.email)} עוד לא ראה – לצפייה"><b>${r.unseen.toLocaleString('he-IL')}</b><span>לצפייה</span></a>${SINCE[r.why] ? `<small class="vact-since">${SINCE[r.why]}</small>` : ''}` : '0';
+  const t = table(['ספק', 'כניסה אחרונה לאתר', 'צפייה אחרונה במכירות', 'צפיות ב־30 יום', 'הזמנות שעוד לא ראה'], rows.map((r) => [name(r.u), ago(r.login), ago(r.sales), String(r.views), fresh(r)]));
   const KIND: Record<string, string> = { login: 'התחבר לאתר', visit: 'נכנס לאזור האישי', sales: 'צפה ב"רכישות למוצרים שלי"' };
   const feed = recent.length ? `<ul class="list-unstyled m-0">${recent.map((e) => { const u = users.find((x) => x.id === e.userId); return `<li class="vact-ev"><span class="vact-when">${dt(e.at)}</span> · ${u ? name(u) : '#' + e.userId} – ${KIND[e.kind] || e.kind}</li>`; }).join('')}</ul>` : '<p class="text-muted m-0">עוד לא נרשמה פעילות של ספקים. הרישום התחיל ב־21.12.2026.</p>';
-  return card('הספקים – כניסות וצפייה במכירות', '<div class="adm-vact">' + tabsHtml('vact', [['vlist', 'לפי ספק', t + '<p class="small text-muted mt-2 mb-0">"כניסה אחרונה" כוללת גם ספק שנשאר מחובר ופתח את האזור האישי. "מכירות שעוד לא ראה" = רכישות ששולמו אחרי הצפייה האחרונה שלו.</p>'], ['vfeed', 'פעילות אחרונה', feed]]) + '</div>');
+  return card('הספקים – כניסות וצפייה במכירות', '<div class="adm-vact">' + tabsHtml('vact', [['vlist', 'לפי ספק', t + '<p class="small text-muted mt-2 mb-0">"כניסה אחרונה" כוללת גם ספק שנשאר מחובר ופתח את האזור האישי. "הזמנות שעוד לא ראה" = הזמנות ששולמו אחרי הצפייה האחרונה שלו במכירות; לחיצה על המספר פותחת אותן. הצפיות נרשמות מ־21.12.2026, ולכן ספק שלא נרשמה לו צפייה נספר מאז הכניסה האחרונה שלו לאתר.</p>'], ['vfeed', 'פעילות אחרונה', feed]]) + '</div>');
 }
 
 export async function dashboard(user?: { id: number }, sp: Record<string, string> = {}) {

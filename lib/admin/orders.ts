@@ -6,7 +6,7 @@ import { grantForOrder, completeOrder } from '@/lib/orders';
 import { hashPassword } from '@/lib/auth';
 import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, fImage, tabs, filterBar, fcol, fcolSel, pager, badge, dt, shekel, num, type Opt } from './ui';
 import { PAY_STATUS, PAY_METHODS, USER_TYPES } from './menu';
-import { vendorUsers as listVendors, vendorSales, hasVendorProducts, VENDOR_TYPES, dmyhm } from '@/lib/vendors';
+import { vendorUsers as listVendors, vendorSales, vendorSeen, vendorUnseen, hasVendorProducts, VENDOR_TYPES, dmyhm } from '@/lib/vendors';
 import { ids } from './products';
 import { phoneWaiting, isPhoneWaiting, telLink, doneBtn } from './phoneOrders';
 import { isExpress, expressIds, expressTag } from './express';
@@ -220,14 +220,22 @@ export async function userEdit(id: number, sp: Record<string, string> = {}) {
   // "הזמנות ספק" – as in the legacy user card: every paid sale line of the products linked to this user
   let supplierTab: { total: number; html: string } | null = null;
   if (VENDOR_TYPES.includes(u.type) || (await hasVendorProducts(id))) {
-    const vs = await vendorSales(id, { page: +sp.sp_page || 1, per: 200, from: sp.sp_from, to: sp.sp_to });
+    // sp_unseen=1: only the orders he has not seen yet (the number on the dashboard links here)
+    const seenMap = await vendorSeen([id]); const seen = seenMap.get(id); const counted = await vendorUnseen(seenMap); const fresh = counted?.get(id) || { orders: 0, lines: 0 };
+    const only = sp.sp_unseen === '1' && !!seen;
+    const vs = await vendorSales(id, { page: +sp.sp_page || 1, per: 200, from: sp.sp_from, to: sp.sp_to, after: only ? seen!.since : null });
     const first = vs.total - (vs.page - 1) * vs.per;
     const rows = vs.items.map((it, i) => [String(first - i), `<a href="${A('orders', 'view', { id: it.order.id })}" dir="ltr">${esc(it.order.orderNumber || String(it.order.id))}</a>`, `<span dir="ltr">${dmyhm(it.order.paidAt || it.order.createdAt)}</span>`, esc(it.name) + (it.order.isTest ? ' ' + badge('בדיקה', 'info') : ''), String(it.quantity), num(it.price),
       `<input type="checkbox" class="form-check-input" data-supplier-item="${it.id}" aria-label="שולם לספק" title="שולם לספק"${it.supplierStatus ? ' checked disabled' : ''}>`]);
-    const qs = (p: number) => A('user', 'edit_user', { id, sp_page: p, sp_from: sp.sp_from || '', sp_to: sp.sp_to || '' }) + '#supplier';
+    const qs = (p: number) => A('user', 'edit_user', { id, sp_page: p, sp_from: sp.sp_from || '', sp_to: sp.sp_to || '', ...(only ? { sp_unseen: 1 } : {}) }) + '#supplier';
     const nav = vs.pages > 1 ? `<div class="d-flex gap-2 align-items-center my-2">${vs.page > 1 ? `<a class="btn btn-sm btn-light" href="${qs(vs.page - 1)}">הקודם</a>` : ''}<span class="small">עמוד ${vs.page} מתוך ${vs.pages}</span>${vs.page < vs.pages ? `<a class="btn btn-sm btn-light" href="${qs(vs.page + 1)}">הבא</a>` : ''}</div>` : '';
     const filter = `<form method="get" action="/admin#supplier" class="row g-2 align-items-end mb-2"><input type="hidden" name="am" value="user"><input type="hidden" name="ac" value="edit_user"><input type="hidden" name="id" value="${id}"><div class="col-auto"><label class="form-label small mb-1">מתאריך</label><input type="date" class="form-control form-control-sm" name="sp_from" value="${esc(sp.sp_from || '')}"></div><div class="col-auto"><label class="form-label small mb-1">עד תאריך</label><input type="date" class="form-control form-control-sm" name="sp_to" value="${esc(sp.sp_to || '')}"></div><div class="col-auto"><button class="btn btn-sm btn-primary">סינון</button></div><div class="col-auto">${btn(A('ProductsDigitalDownloads', 'pdd_statistics', { vendor: id, from: sp.sp_from || '', to: sp.sp_to || '' }), 'דוח לפי תאריכים (PDF / Excel)', 'btn-light')}</div></form>`;
-    supplierTab = { total: vs.total, html: `<p class="fw-bold mb-2">מכירות של המוצרים המקושרים למשתמש הזה (${vs.total.toLocaleString('he-IL')})</p>` + filter + `<p class="small text-muted mb-2">${vs.qty.toLocaleString('he-IL')} יחידות. סימון "סטטוס" = ההזמנה שולמה לספק. הסימון נשמר מיד ואינו ניתן לביטול, כמו במערכת הישנה.</p>` + nav + table(['#', 'מספר הזמנה', 'תאריך תשלום', 'מוצר', 'כמות', 'מחיר', 'סטטוס'], rows) + nav };
+    const when = !seen ? '' : seen.why === 'sales' ? `הצפייה האחרונה שלו במכירות: <span dir="ltr">${dmyhm(seen.sales)}</span>` : seen.why === 'login' ? `לא נרשמה לו צפייה במכירות. נספר מאז הכניסה האחרונה שלו לאתר: <span dir="ltr">${dmyhm(seen.login)}</span>` : seen.why === 'log' ? 'הוא נכנס לאתר אבל לא פתח את המכירות. נספר מ־21.12.2026, תחילת הרישום' : 'הוא עוד לא נכנס לאתר, ולכן אלה כל ההזמנות שלו';
+    const N = (n: number, one: string, many: string) => (n === 1 ? one : `${n.toLocaleString('he-IL')} ${many}`);
+    const unseenBar = only
+      ? `<div class="adm-unseen"><div><b>${!counted ? 'הזמנות שהספק עוד לא ראה' : fresh.orders ? `${N(fresh.orders, 'הזמנה אחת', 'הזמנות')} שהספק עוד לא ראה` : 'הספק ראה את כל ההזמנות שלו'}</b>${fresh.lines > fresh.orders ? ` <span>(${fresh.lines.toLocaleString('he-IL')} שורות מוצר)</span>` : ''}<div class="small">${when}</div></div>${btn(A('user', 'edit_user', { id }) + '#supplier', 'כל ההזמנות שלו', 'btn-light')}</div>`
+      : fresh.orders ? `<div class="mb-2">${btn(A('user', 'edit_user', { id, sp_unseen: 1 }) + '#supplier', `רק הזמנות שהספק עוד לא ראה (${fresh.orders.toLocaleString('he-IL')})`, 'btn-light-primary')}</div>` : '';
+    supplierTab = { total: vs.total, html: unseenBar + `<p class="fw-bold mb-2">מכירות של המוצרים המקושרים למשתמש הזה (${vs.total.toLocaleString('he-IL')})</p>` + filter + `<p class="small text-muted mb-2">${vs.qty.toLocaleString('he-IL')} יחידות. סימון "סטטוס" = ההזמנה שולמה לספק. הסימון נשמר מיד ואינו ניתן לביטול, כמו במערכת הישנה.</p>` + nav + table(['#', 'מספר הזמנה', 'תאריך תשלום', 'מוצר', 'כמות', 'מחיר', 'סטטוס'], rows) + nav };
   }
   // the legacy user card: tabs חשבון אישי · הזמנות · זיכויים · הזמנות ספק · sms (+ הרשאות הורדה of the new site).
   // A link ending in #supplier opens the supplier's sales directly (admin.js opens the tab named in the address).

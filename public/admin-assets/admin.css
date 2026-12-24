@@ -469,6 +469,14 @@ tr.dragging { opacity: .4; }
   .adm-vact .adm-table td::before { color: #4e5e6a !important; font-weight: 700 !important; }
 }
 
+.adm-vact .vact-unseen { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 12px; border-radius: 6px; background: #fff3d6; border: 1px solid #e0a100; color: #5c4300; text-decoration: none; white-space: nowrap; }
+.adm-vact .vact-unseen b { font-size: 18px; font-weight: 800; }
+.adm-vact .vact-unseen span { font-size: 14px; font-weight: 700; text-decoration: underline; }
+.adm-vact .vact-unseen:hover, .adm-vact .vact-unseen:focus-visible { background: #ffe5a8; color: #3d2c00; }
+.adm-vact .vact-since { display: block; margin-top: 3px; }
+@media (max-width: 991.98px) { .adm-vact .vact-unseen { min-height: 44px; } }
+.adm-unseen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; padding: 12px 14px; border-radius: 6px; background: #fff3d6; border: 1px solid #e0a100; color: #3d2c00; font-size: 16px; }
+
 /* Phone orders waiting for a call (owner 2026-12-24) */
 .adm-phone { margin: 16px 24px 0; background: #fff; border: 2px solid #c0392b; border-radius: 6px; overflow: hidden; }
 .adm-phone-h { display: flex; align-items: center; gap: 12px; background: #c0392b; color: #fff; padding: 10px 14px; font-size: 16px; }

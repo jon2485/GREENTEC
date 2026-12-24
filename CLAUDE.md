@@ -370,3 +370,11 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   replaced from `GET adminAjax/search/list?am=&ac=&…` (the same screen function, allowed screens only); the address keeps the filter.
 - Top bar: `adminAjax/search/top?q=` shows customers, orders and products under the box; Enter still opens the full results.
 - `lib/admin/personSearch.ts`: every typed word must match (first name, last name, e-mail or phone), in any order – use it for any customer search.
+
+## 29. Orders a supplier has not seen yet (2026-12-24, owner)
+
+- Dashboard → "הספקים – כניסות וצפייה במכירות": column "הזמנות שעוד לא ראה" = number of paid orders since his last visit to "רכישות למוצרים שלי";
+  the number links to his user card → הזמנות ספק with `sp_unseen=1` (only those orders).
+- `lib/vendors.ts`: `vendorSeen()` decides since when (no recorded visit → his last sign-in before 21.12.2026, when the log started; never on the
+  site → all his orders), `vendorUnseen()` counts for all the suppliers in one query, `vendorSales({ after })` lists the same lines.
+- A refresh of the sales page within 15 minutes is one visit, but moves its time forward (`lib/activity.ts`).

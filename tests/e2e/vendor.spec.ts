@@ -77,6 +77,48 @@ test.describe('משתמש ספק', () => {
     }
   });
 
+  test('לוח הבקרה: כמה הזמנות הספק עוד לא ראה, וקישור שפותח בדיוק אותן', async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    const H = 3600e3, now = Date.now(), tag = 'E2E-U' + now;
+    const vendor = await newCustomer(page, { type: 50, name: 'ספק צפיות' });
+    const [p1, p2] = await db.product.findMany({ where: { status: 1, vendorUserId: null, vendorLegacyId: null }, orderBy: { id: 'asc' }, skip: 40, take: 2 }); // not the products the parallel tests use
+    await db.product.updateMany({ where: { id: { in: [p1.id, p2.id] } }, data: { vendorUserId: vendor.id } });
+    const mk = (n: string, at: number, pids: number[], extra: any = {}) => db.order.create({ data: { paymentStatus: 'completed', paidAt: new Date(at), total: 20, orderNumber: `${tag}-${n}`, ...extra, items: { create: pids.map((id) => ({ productId: id, name: 'מוצר ' + id, mode: 'digital', quantity: 1, price: 10 })) } } });
+    try {
+      await mk('old', now - 40 * 24 * H, [p1.id]); await mk('mid', now - 5 * H, [p1.id]); await mk('new', now - H, [p1.id, p2.id]);
+      await mk('unpaid', now - H, [p1.id], { paymentStatus: 'pending', paidAt: null }); await mk('test', now - H, [p1.id], { isTest: true });
+      const hidden = await mk('hidden', now - H, [p1.id]); await db.orderItem.updateMany({ where: { orderId: hidden.id }, data: { vendorHidden: true } });
+      const ctx = await browser.newContext(); const a = await ctx.newPage(); await loginAdmin(a);
+      const check = async (orders: string[], lines: number) => {
+        await a.goto('/admin');
+        const row = a.locator('.adm-vact tbody tr', { hasText: 'ספק צפיות' }).last(); const link = row.locator('a.vact-unseen');
+        if (!orders.length) { await expect(link).toHaveCount(0); await expect(row.locator('td').last()).toHaveText('0'); return; }
+        await expect(link.locator('b')).toHaveText(String(orders.length));
+        await link.click(); const box = a.locator('#usr-supplier'); await expect(box).toBeVisible();
+        await expect(box.locator('.adm-unseen')).toBeVisible();
+        await expect(box.locator('table.adm-table tbody tr')).toHaveCount(lines);
+        for (const n of orders) await expect(box.locator('tbody')).toContainText(`${tag}-${n}`);
+      };
+      const visit = (kind: string, at: number) => db.userActivity.create({ data: { userId: vendor.id, kind, at: new Date(at) } });
+      await db.userActivity.deleteMany({ where: { userId: vendor.id } });
+      await db.user.update({ where: { id: vendor.id }, data: { lastSeen: null } });
+      await check(['old', 'mid', 'new'], 4);                                           // never on the site: all of them
+      await db.user.update({ where: { id: vendor.id }, data: { lastSeen: new Date('2026-12-10T10:00:00Z') } });
+      await check(['mid', 'new'], 3);                                                  // signed in before the log started
+      await visit('sales', now - 3 * H); await check(['new'], 2);                      // since his last look at the sales
+      await a.locator('.adm-unseen a').click(); await expect(a.locator('#usr-supplier table.adm-table tbody tr')).toHaveCount(4); // "כל ההזמנות שלו"
+      await a.locator('#usr-supplier a', { hasText: 'רק הזמנות שהספק עוד לא ראה (1)' }).click(); await expect(a.locator('#usr-supplier table.adm-table tbody tr')).toHaveCount(2);
+      await page.goto('/account?tab=sales'); await check([], 0);                       // he opened the page himself
+      await mk('later', Date.now(), [p2.id]); await check(['later'], 1);
+      await page.reload(); await check([], 0);                                         // a refresh within 15 minutes also counts as seen
+      expect(await db.userActivity.count({ where: { userId: vendor.id, kind: 'sales' } })).toBe(2);
+      await ctx.close();
+    } finally {
+      await db.order.deleteMany({ where: { orderNumber: { startsWith: tag } } });
+      await db.product.updateMany({ where: { id: { in: [p1.id, p2.id] } }, data: { vendorUserId: null } });
+    }
+  });
+
   test('משתמש ספק שעוד לא יובא נשמר עם המזהה הישן ומקושר בייבוא', async ({ page }) => {
     const prod = await db.product.findFirst({ where: { vendorLegacyId: { not: null }, vendorUserId: null } });
     test.skip(!prod, 'no product linked to a legacy supplier id');
