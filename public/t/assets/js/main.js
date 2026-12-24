@@ -39,7 +39,9 @@ $(document).ready(function () {
   const $searchInput = $(".search-input-field");
   const $suggestions = $(".search-suggestions");
 
+  window.gtSearchReady = true; // the inline onclick on #search-trigger (Header.tsx) hands over to this handler
   $searchTrigger.on("click", function (e) {
+    e.preventDefault();
     e.stopPropagation();
     $searchBox.toggleClass("active").removeClass("d-none");
     if ($searchBox.hasClass("active")) {

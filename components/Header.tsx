@@ -25,6 +25,9 @@ export default async function Header({ active = '/' }: { active?: string }) {
     .replace(/<\/button>(\s*<\/div>\s*<!-- Profile -->)/, '</a>$1')
     .replace('<!-- Profile -->\n                    <a href="#"', '<!-- Profile -->\n                    <a href="/account" aria-label="החשבון שלי"')
     .replace(/\.\/assets\//g, '/t/assets/')
+    // the search button works from the first moment, before the deferred scripts (jQuery/main.js) have loaded
+    // (on a slow connection a click used to do nothing). Without JS at all it opens the /search page.
+    .replace('<a href="javascript:void(0)" class="d-inline-block" id="search-trigger">', '<a href="/search" class="d-inline-block" id="search-trigger" aria-label="חיפוש" onclick="event.preventDefault();if(window.gtSearchReady)return;var w=document.querySelector(\'.main-header .search-box-wrapper\');if(w){w.classList.remove(\'d-none\');w.classList.add(\'active\');var i=w.querySelector(\'input\');if(i)i.focus()}">')
     // a real search form: the phone keyboard shows a "חיפוש" key, and the magnifier inside the box is a button that searches
     .replace(/<input type="text" class="search-input-field"[^>]*>/, '<form class="gt-search-form" action="/search" method="get" role="search"><input type="search" name="q" class="search-input-field" placeholder="חיפוש..." dir="rtl" autocomplete="off" enterkeyhint="search" aria-label="חיפוש באתר"><button type="submit" class="gt-search-go" aria-label="חיפוש"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></form>');
   return (
