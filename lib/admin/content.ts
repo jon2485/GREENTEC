@@ -1,4 +1,5 @@
 // Settings screens, menus, galleries, homepage design, countries, dashboard.
+import { expressIds, expressTag } from './express';
 import { db } from '@/lib/db';
 import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, fImage, badge, dt, shekel, tabs as tabsHtml, type Opt } from './ui';
 import { catOpts } from './products';
@@ -202,7 +203,8 @@ export async function dashboard(user?: { id: number }, sp: Record<string, string
   const max = Math.max(1, ...days.map((d) => d.sum)); const tot = days.reduce((a, d) => a + d.sum, 0);
   const chart = `<p class="mb-2">סה״כ ב־30 הימים האחרונים: <b>${shekel(tot)}</b> · ${days.reduce((a, d) => a + d.n, 0)} הזמנות ששולמו</p>
 <div class="adm-bars" role="img" aria-label="הכנסות לפי יום, 30 הימים האחרונים">${days.map((d) => `<div class="adm-bar" title="${d.k.split('-').reverse().join('/')} · ${shekel(d.sum) || '₪0'} · ${d.n} הזמנות"><span style="height:${Math.round((d.sum / max) * 100)}%"></span><em>${d.k.slice(8)}</em></div>`).join('')}</div>`;
-  const finishedT = table(['מספר הזמנה', 'שם מלא', 'תאריך יצירה', 'תאריך תשלום', 'סה"כ לתשלום'], finished.map((o) => [`<a href="${A('orders', 'view', { id: o.id })}">${esc(o.orderNumber || String(o.id))}</a>`, esc(o.firstName + ' ' + o.lastName), dt(o.createdAt), dt(o.paidAt), shekel(o.total)]));
+  const exp = await expressIds();
+  const finishedT = table(['מספר הזמנה', 'שם מלא', 'תאריך יצירה', 'תאריך תשלום', 'סה"כ לתשלום'], finished.map((o) => [`<a href="${A('orders', 'view', { id: o.id })}">${esc(o.orderNumber || String(o.id))}</a>${expressTag(exp, o)}`, esc(o.firstName + ' ' + o.lastName), dt(o.createdAt), dt(o.paidAt), shekel(o.total)]));
   const recentT = recent.length ? table(['תאריך', ''], recent.map((r) => [dt(new Date(r.t)), `<a href="${esc(r.url)}">${esc(r.label)}</a>`])) : '<p class="text-muted m-0">עוד לא נצפו מסכים.</p>';
   // calendar: month grid (Sunday first), ?cal=YYYY-MM to move between months
   const now = new Date(); const [cy, cm] = (sp.cal && /^\d{4}-\d{2}$/.test(sp.cal) ? sp.cal.split('-').map(Number) : [now.getFullYear(), now.getMonth() + 1]);
@@ -283,7 +285,8 @@ export async function findAll(q: string) {
     db.product.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { name: ci }, { sku: ci }] }, orderBy: { id: 'desc' }, take: 20, select: { id: true, name: true, sku: true, status: true } }),
     db.user.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { name: ci }, { email: ci }, { phone: { contains: q } }] }, orderBy: { id: 'desc' }, take: 20, select: { id: true, name: true, email: true, phone: true } }),
   ]);
-  return card(`הזמנות (${orders.length})`, table(['מספר הזמנה', 'שם מלא', 'תאריך', 'סה"כ', 'תשלום'], orders.map((o) => [`<a href="${A('orders', 'view', { id: o.id })}">${esc(o.orderNumber || String(o.id))}</a>`, esc(`${o.firstName} ${o.lastName}`), dt(o.createdAt), shekel(o.total), esc(o.paymentStatus)])), btn(A('orders', 'manage', { name: q }), 'בניהול הזמנות', 'btn-light')) +
+  const exp = await expressIds();
+  return card(`הזמנות (${orders.length})`, table(['מספר הזמנה', 'שם מלא', 'תאריך', 'סה"כ', 'תשלום'], orders.map((o) => [`<a href="${A('orders', 'view', { id: o.id })}">${esc(o.orderNumber || String(o.id))}</a>${expressTag(exp, o)}`, esc(`${o.firstName} ${o.lastName}`), dt(o.createdAt), shekel(o.total), esc(o.paymentStatus)])), btn(A('orders', 'manage', { name: q }), 'בניהול הזמנות', 'btn-light')) +
     card(`מוצרים (${products.length})`, table(['ID', 'שם המוצר', 'מק"ט', 'מצב'], products.map((p) => [String(p.id), `<a href="${A('products', 'edit', { id: p.id })}">${esc(p.name)}</a>`, esc(p.sku), p.status === 1 ? 'פעיל' : 'לא פעיל'])), btn(A('products', 'manage', { name: q }), 'בניהול מוצרים', 'btn-light')) +
     card(`משתמשים (${users.length})`, table(['ID', 'שם', 'מייל', 'טלפון'], users.map((u) => [String(u.id), `<a href="${A('user', 'edit_user', { id: u.id })}">${esc(u.name || '—')}</a>`, `<span dir="ltr">${esc(u.email)}</span>`, `<span dir="ltr">${esc(u.phone)}</span>`])));
 }

@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { expressIds, expressTag } from './express';
 import { A, AJ, esc, btn, actBtn, dt, shekel } from './ui';
 // Orders placed with "תשלום בטלפון": the customer waits for a call (owner 2026-12-24: "alert me in the admin").
 // Waiting = method phone, still "ממתין לתשלום", and nobody pressed "טיפלתי" (kept as an order memo, so the order shows when it was done).
@@ -17,10 +18,11 @@ const SHOW = 5;
 /** the red box above every admin screen; '' when nobody waits */
 export async function phoneAlert() {
   const where = phoneWaiting();
-  const [count, rows] = await Promise.all([db.order.count({ where }), db.order.findMany({ where, orderBy: { id: 'desc' }, take: SHOW, select: { id: true, orderNumber: true, firstName: true, lastName: true, phone: true, total: true, createdAt: true } })]);
+  const [count, rows] = await Promise.all([db.order.count({ where }), db.order.findMany({ where, orderBy: { id: 'desc' }, take: SHOW, select: { id: true, orderNumber: true, firstName: true, lastName: true, phone: true, total: true, createdAt: true, shippingMethodId: true } })]);
   if (!count) return { count: 0, last: 0, html: '' };
+  const exp = await expressIds();
   const html = `<div class="adm-phone" role="alert"><div class="adm-phone-h"><i class="icon-phone" aria-hidden="true"></i><b>${count === 1 ? 'הזמנה טלפונית אחת ממתינה לשיחה ממך' : `${count} הזמנות טלפוניות ממתינות לשיחה ממך`}</b>${btn(A('orders', 'manage', { phone: 'wait' }), 'לכל הממתינות', 'btn-light')}</div>
-<ul>${rows.map((o) => `<li><a class="adm-phone-o" href="${A('orders', 'view', { id: o.id })}"><b>#${esc(o.orderNumber || String(o.id))}</b> <span>${esc(`${o.firstName} ${o.lastName}`.trim())}</span></a><span class="adm-phone-i"><span dir="ltr">${esc(o.phone)}</span> · ${shekel(o.total)} · ${dt(o.createdAt)}</span><span class="adm-phone-b">${telLink(o.phone)}${doneBtn(o.id)}</span></li>`).join('')}</ul></div>`;
+<ul>${rows.map((o) => `<li><a class="adm-phone-o" href="${A('orders', 'view', { id: o.id })}"><b>#${esc(o.orderNumber || String(o.id))}</b> <span>${esc(`${o.firstName} ${o.lastName}`.trim())}</span></a>${expressTag(exp, o)}<span class="adm-phone-i"><span dir="ltr">${esc(o.phone)}</span> · ${shekel(o.total)} · ${dt(o.createdAt)}</span><span class="adm-phone-b">${telLink(o.phone)}${doneBtn(o.id)}</span></li>`).join('')}</ul></div>`;
   return { count, last: rows[0].id, html };
 }
 export async function phoneDone(id: number, who: string) {

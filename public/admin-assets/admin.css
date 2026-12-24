@@ -489,3 +489,17 @@ a.btn.adm-call, a.btn.adm-call:hover, a.btn.adm-call i { color: #fff !important;
 .adm-shell.small .adm-nav-head { position: relative; }
 .adm-shell.small .adm-nav-head .adm-phone-n { position: absolute; top: 5px; inset-inline-start: 8px; }
 @media (max-width: 991.98px) { .adm-phone { margin: 12px 12px 0; } .adm-phone-h { font-size: 15px; } .adm-phone-o, .adm-phone-i { flex: 1 1 100%; } .adm-phone-b { width: 100%; } .adm-phone-b .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; } }
+
+/* Express courier orders (owner 2026-12-24): a bright tag on the order, a coloured row in every list, a strip on the order itself */
+.adm-express { display: inline-flex; align-items: center; gap: 5px; background: #e8590c; color: #fff !important; border-radius: 4px; padding: 3px 8px; font-size: 13px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.adm-express i { font-size: 13px; color: #fff; }
+.adm-table tr:has(.adm-express) > td { background: #fff0e4 !important; }
+.adm-table tr:has(.adm-express) > td:first-child { box-shadow: inset -5px 0 0 #e8590c; }
+.ord-row:has(.adm-express) { background: #fff0e4; box-shadow: inset -5px 0 0 #e8590c; }
+.ord-l2:has(.adm-express) { flex-wrap: wrap; }
+.cust-ord:has(.adm-express) { background: #fff0e4; }
+.adm-express-box { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #e8590c; color: #fff; border-radius: 6px; padding: 14px 18px; margin-bottom: 16px; }
+.adm-express-box i { font-size: 26px; }
+.adm-express-box b { font-size: 22px; font-weight: 800; }
+.adm-express-box span { font-size: 15px; font-weight: 600; }
+@media (max-width: 991.98px) { .adm-table > tbody > tr:has(.adm-express) { border-inline-start: 5px solid #e8590c !important; background: #fff0e4 !important; } .adm-table tr:has(.adm-express) > td:first-child { box-shadow: none; } }

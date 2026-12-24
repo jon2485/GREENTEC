@@ -357,3 +357,9 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   "להתקשר ללקוח" in the orders list and on the order. Open screens ask `orders/phone_alert` once a minute.
 - "טיפלתי" adds an order memo (`PHONE_DONE`) and changes nothing else; any other payment status ends the alert too. Old-site orders are not counted.
 - No e-mail is sent for an order before it is paid (phone, bank transfer).
+
+## 27. Express courier orders stand out (2026-12-24, owner)
+
+- `lib/admin/express.ts`: express = the order's shipping method name contains "אקספרס" / "express". Orange tag "משלוח אקספרס" + coloured row in
+  every admin order list (orders, dashboard, search, user card, customer popup, phone box), an orange strip on the order itself, and
+  "אקספרס!" at the start of the subject + a strip in the shop's new-order mail. The customer's mails and the shipping label are unchanged.

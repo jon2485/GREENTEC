@@ -135,7 +135,10 @@ export async function mailShopNewOrder(orderId: number) {
     const modeName: Record<string, string> = { digital: 'הורדה', both: 'אלבום + הורדה', physical: 'עותק פיזי', link: 'מהדורה נוספת', checkout: 'מוצר קופה' };
     const rows = o.items.map((i) => `<tr><td style="padding:5px 0">${esc(i.name)}${i.quantity > 1 ? ` × ${i.quantity}` : ''} <span style="color:#666">(${esc(modeName[i.mode] || i.mode)})</span></td><td style="padding:5px 0;text-align:left;white-space:nowrap">${money(Number(i.price) * i.quantity)}</td></tr>`).join('');
     const who = [`${o.firstName || ''} ${o.lastName || ''}`.trim(), recipient(o), (o as any).phone || ''].filter(Boolean).map(esc).join(' · ');
-    const body = `<p>התקבלה הזמנה חדשה ששולמה: <b dir="ltr">${esc(num(o))}</b></p><p>${who}</p>
+    // express courier: first thing in the subject and a bright strip in the mail (owner 2026-12-24)
+    const { isExpress } = await import('./admin/express');
+    const express = o.shippingMethodId ? isExpress((await db.shippingMethod.findUnique({ where: { id: o.shippingMethodId }, select: { name: true } }))?.name) : false;
+    const body = `${express ? '<p style="background:#e8590c;color:#fff;font-size:20px;font-weight:bold;text-align:center;padding:12px;border-radius:8px;margin:0 0 16px">משלוח אקספרס</p>' : ''}<p>התקבלה הזמנה חדשה ששולמה: <b dir="ltr">${esc(num(o))}</b></p><p>${who}</p>
 <table style="width:100%;border-collapse:collapse;font-size:15px">${rows}
 ${Number(o.shippingPrice) ? `<tr><td style="padding:5px 0">משלוח</td><td style="padding:5px 0;text-align:left">${money(o.shippingPrice)}</td></tr>` : ''}
 ${Number(o.discount) ? `<tr><td style="padding:5px 0">הנחה</td><td style="padding:5px 0;text-align:left">-${money(o.discount)}</td></tr>` : ''}
@@ -144,7 +147,7 @@ ${button(`${SITE}/admin?am=orders&ac=view&id=${o.id}`, 'לצפייה בהזמנ�
     const { sendMailDetailed } = await import('./mail');
     let any = false;
     for (const to of tos) {
-      const r = await sendMailDetailed(to, `הזמנה חדשה ${num(o)} – ${money(o.total)}`, wrap('הזמנה חדשה באתר', body), '').catch((e) => ({ ok: false, error: String(e) }));
+      const r = await sendMailDetailed(to, `${express ? 'אקספרס! ' : ''}הזמנה חדשה ${num(o)} – ${money(o.total)}`, wrap('הזמנה חדשה באתר', body), '').catch((e) => ({ ok: false, error: String(e) }));
       console.log('[mail] shop new-order notice', o.id, to.split('@')[1], r.ok ? 'sent' : (r as any).queued ? 'kept for another try' : 'FAILED ' + String((r as any).status || '') + ' ' + String((r as any).error || '').slice(0, 200));
       any = any || r.ok;
     }
