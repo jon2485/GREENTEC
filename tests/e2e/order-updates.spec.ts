@@ -2,6 +2,7 @@ import { test, expect, db, open, clean, newCustomer, loginAdmin } from './helper
 import { trackingHref } from '../../lib/orderMail';
 import { stagingAllowed } from '../../lib/mail';
 import { extractLink, trackingLink } from '../../lib/admin/tracking';
+import { shipTerms, trackingMailHtml } from '../../lib/trackingMail';
 
 test.describe('עדכונים ללקוח על ההזמנה', () => {
   test('קישור מעקב: כתובת מלאה או מספר דואר ישראל', () => {
@@ -54,6 +55,17 @@ test.describe('עדכונים ללקוח על ההזמנה', () => {
     expect(extractLink('\u200fhttps://trk.example.com/ab12\u200f')).toBe('https://trk.example.com/ab12');
     expect(extractLink('trk.example.com/ab12')).toBe('https://trk.example.com/ab12');
     for (const bad of ['', 'RR123456789IL', 'javascript:alert(1)', 'https://localhost', 'המשלוח יצא', 'https://user:pw@evil.example.com/x']) expect(extractLink(bad)).toBe('');
+  });
+
+  test('מייל המעקב: תנאי המשלוח לפי השיטה, ובלי מוצרי הורדה', () => {
+    expect(shipTerms('דואר רשום - ישראל, 5 עד 10 ימי עסקים ', 'ישראל')).toMatchObject({ kind: 'mail', days: '5 עד 10' });
+    expect(shipTerms('דואר אקספרס (שליחים) 3-6 ימי עסקים (לישובים הכלולים בשירות)', 'IL')).toMatchObject({ kind: 'express', days: '3 עד 6' });
+    expect(shipTerms('דואר רשום - עולמי (לפי משקל הפריטים)', 'US')).toMatchObject({ kind: 'world', days: '' });
+    const base = { num: '1<2', firstName: 'א"ב', link: 'https://doar.israelpost.co.il/deliverytracking?itemcode=RR123456789IL', items: [{ name: 'דיסק & ספר', quantity: 2 }], orderUrl: 'https://x.test/o', address: 'יפו', houseNumber: '1', city: 'ירושלים', phone: '0501234567' };
+    const ex = trackingMailHtml({ ...base, method: 'דואר אקספרס (שליחים) 3-6 ימי עסקים' });
+    for (const t of ['RR123456789IL', '3 עד 6 ימי עסקים', 'חשוב להיות זמינים בטלפון', '0501234567', 'יפו 1, ירושלים', 'דיסק &amp; ספר', '1&lt;2', 'href="https://doar.israelpost.co.il/deliverytracking?itemcode=RR123456789IL"']) expect(ex.html).toContain(t);
+    expect(ex.text).toContain('3 עד 6 ימי עסקים');
+    const none = trackingMailHtml({ ...base, method: '' }); expect(none.html).not.toContain('איפה מקבלים'); expect(none.html).not.toContain('0501234567');
   });
 
   test('מספר משלוח של דואר ישראל הופך לקישור', () => {

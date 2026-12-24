@@ -391,3 +391,6 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - `orders/send_tracking/{id}`: saves `Order.trackingCode`, status → "החבילה נשלחה!" (a finished / cancelled order keeps its status), ONE mail (`mailTracking`: button +
   the link as text) and an order memo with the time it was sent. Emptying the field on the order removes the link, no mail.
 - Orders list → "עוד לא נשלחו (n)" (`kind=tosend`): paid, shippable, not self-pickup, no link, no closing status. Changing the status in bulk also clears an order from it.
+- The mail itself (owner approved the design 2026-12-24): `lib/trackingMail.ts` – logo (`/t/assets/images/mail-logo.png`, rendered from `components/logo-h.svg`), progress
+  bar, number + button, "איך החבילה מגיעה אליך" (`shipTerms()`: kind and days from the method's NAME in the admin, the rest = the checkout's terms), address, courier phone
+  for express, products in the parcel (never download-only lines). Write day ranges as "5 עד 10": "5–10" reads backwards in Hebrew.

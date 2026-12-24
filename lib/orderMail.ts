@@ -84,13 +84,22 @@ export async function mailStatusChange(orderId: number, statusId: number) {
   } catch { return false; }
 }
 
+/** The parcel left: tracking number and link, how it arrives, what is in it (design and shipping terms: lib/trackingMail.ts). */
 export async function mailTracking(orderId: number) {
   try {
     const o = await load(orderId); if (!o || !o.trackingCode) return false;
-    const code = o.trackingCode.trim(); const item = /^https?:\/\//i.test(code) ? postItem(code) : code;
-    const body = `${hello(o)}<p>החבילה של הזמנה מספר <b dir="ltr">${esc(num(o))}</b> נשלחה אליך.</p>${item ? `<p>מספר מעקב: <b dir="ltr">${esc(item)}</b></p>` : ''}${button(trackingHref(code), 'למעקב אחר החבילה')}<p style="font-size:14px">הכפתור לא נפתח? אפשר להעתיק את הקישור לדפדפן:<br><span dir="ltr" style="word-break:break-all">${esc(trackingHref(code))}</span></p><p style="font-size:14px">אפשר לראות את קישור המעקב בכל עת באזור האישי, תחת "ההזמנות שלי".</p>`;
-    return await send(o, `החבילה שלך נשלחה – הזמנה ${num(o)}`, 'החבילה שלך בדרך!', body);
-  } catch { return false; }
+    const to = recipient(o); if (!to || (o.isTest && process.env.STAGING !== '1')) return false;
+    const code = o.trackingCode.trim(); const ship = o.items.filter((i) => i.mode !== 'digital');
+    const [method, prods] = await Promise.all([
+      o.shippingMethodId ? db.shippingMethod.findUnique({ where: { id: o.shippingMethodId }, select: { name: true } }) : null,
+      db.product.findMany({ where: { id: { in: ship.map((i) => i.productId).filter((x): x is number => !!x) } }, select: { id: true, mainImage: true } }),
+    ]);
+    const img = (id: number | null) => { const u = prods.find((p) => p.id === id)?.mainImage || ''; return u ? u.replace('/resized/large/', '/resized/medium/') : ''; };
+    const { trackingMailHtml } = await import('./trackingMail');
+    const m = trackingMailHtml({ num: num(o), firstName: o.firstName, link: trackingHref(code), code: /^https?:\/\//i.test(code) ? '' : code, method: method?.name, country: o.country, phone: o.phone, address: o.address, houseNumber: o.houseNumber, apartment: o.apartment, floor: o.floor, city: o.city,
+      items: ship.map((i) => ({ name: i.name, quantity: i.quantity, img: img(i.productId) })), orderUrl: orderLink(o.id) });
+    return await sendMail(to, `החבילה שלך נשלחה – הזמנה ${num(o)}`, m.html, m.text).catch(() => false);
+  } catch (e) { console.error('[mail] tracking', orderId, String(e).slice(0, 200)); return false; }
 }
 
 export async function mailMemo(orderId: number, text: string) {
