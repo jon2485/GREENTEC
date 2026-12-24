@@ -20,12 +20,16 @@ async function load(orderId: number) {
 const recipient = (o: NonNullable<Awaited<ReturnType<typeof load>>>) => (o.email || o.user?.email || '').trim();
 const hello = (o: { firstName?: string | null }) => `<p>שלום${o.firstName ? ' ' + esc(o.firstName) : ''},</p>`;
 
+/** Israel Post's tracking page with the item already searched (its address checked on the live site 2026-12-24; no /en = Hebrew). */
+export const postTrackingUrl = (n: string) => `https://doar.israelpost.co.il/deliverytracking?itemcode=${encodeURIComponent(n)}`;
+/** The item number inside an Israel Post link ('' = none, or another courier). */
+export function postItem(link: string) { try { const u = new URL(link); return /(^|\.)israelpost\.co\.il$/i.test(u.hostname) ? (u.searchParams.get('itemcode') || '').trim() : ''; } catch { return ''; } }
 /** Is this a link (to show as a button) or just a tracking number? */
 export function trackingHref(code: string) {
   const c = String(code || '').trim();
   if (!c) return '';
   if (/^https?:\/\//i.test(c)) return c;
-  return `https://mypost.israelpost.co.il/itemtrace?itemcode=${encodeURIComponent(c)}`;
+  return postTrackingUrl(c);
 }
 
 async function send(o: NonNullable<Awaited<ReturnType<typeof load>>>, subject: string, title: string, body: string) {
@@ -83,8 +87,8 @@ export async function mailStatusChange(orderId: number, statusId: number) {
 export async function mailTracking(orderId: number) {
   try {
     const o = await load(orderId); if (!o || !o.trackingCode) return false;
-    const code = o.trackingCode.trim();
-    const body = `${hello(o)}<p>החבילה של הזמנה מספר <b dir="ltr">${esc(num(o))}</b> נשלחה אליך.</p>${/^https?:\/\//i.test(code) ? '' : `<p>מספר מעקב: <b dir="ltr">${esc(code)}</b></p>`}${button(trackingHref(code), 'למעקב אחר החבילה')}<p style="font-size:14px">הכפתור לא נפתח? אפשר להעתיק את הקישור לדפדפן:<br><span dir="ltr" style="word-break:break-all">${esc(trackingHref(code))}</span></p><p style="font-size:14px">אפשר לראות את קישור המעקב בכל עת באזור האישי, תחת "ההזמנות שלי".</p>`;
+    const code = o.trackingCode.trim(); const item = /^https?:\/\//i.test(code) ? postItem(code) : code;
+    const body = `${hello(o)}<p>החבילה של הזמנה מספר <b dir="ltr">${esc(num(o))}</b> נשלחה אליך.</p>${item ? `<p>מספר מעקב: <b dir="ltr">${esc(item)}</b></p>` : ''}${button(trackingHref(code), 'למעקב אחר החבילה')}<p style="font-size:14px">הכפתור לא נפתח? אפשר להעתיק את הקישור לדפדפן:<br><span dir="ltr" style="word-break:break-all">${esc(trackingHref(code))}</span></p><p style="font-size:14px">אפשר לראות את קישור המעקב בכל עת באזור האישי, תחת "ההזמנות שלי".</p>`;
     return await send(o, `החבילה שלך נשלחה – הזמנה ${num(o)}`, 'החבילה שלך בדרך!', body);
   } catch { return false; }
 }

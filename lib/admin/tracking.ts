@@ -1,7 +1,7 @@
 // "קישור מעקב" – the shop pastes the courier's link, the customer gets it by mail as a button (owner 2026-12-24:
 // "we enter a link the customer can click and follow"). From the orders list (popup, admin.js [data-track]) and from the order itself.
 import { db } from '../db';
-import { mailTracking, trackingHref } from '../orderMail';
+import { mailTracking, trackingHref, postTrackingUrl, postItem } from '../orderMail';
 import { A, AJ, esc, card, dt } from './ui';
 
 export const SHIP_MODES = ['physical', 'both', 'link', 'checkout'];
@@ -16,6 +16,22 @@ export function extractLink(raw: string): string {
   if (!m) return '';
   const s = (/^https?:/i.test(m) ? m : 'https://' + m).replace(/[.,;:!?)\]}\u0590-\u05ff]+$/, '');
   try { const u = new URL(s); return /^https?:$/.test(u.protocol) && /\.[a-z]{2,}$/i.test(u.hostname) && !u.username ? s : ''; } catch { return ''; }
+}
+
+/** An Israel Post item number (13 characters, ends in IL): registered RR123456789IL, courier 01123456789IL, EMS EE… */
+export function postNumber(raw: string): string {
+  const t = String(raw || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').toUpperCase();
+  const whole = t.replace(/[\s-]+/g, ''); if (/^[A-Z0-9]{2}\d{9}IL$/.test(whole)) return whole; // typed with spaces or dashes
+  return t.match(/(?:^|[^A-Z0-9])([A-Z0-9]{2}\d{9}IL)(?![A-Z0-9])/)?.[1] || '';
+}
+/** What the customer gets: the pasted link, or – for an Israel Post number – the same link the post's own site gives after a search
+ *  (owner 2026-12-24: he used to search every number there and copy the address). '' = neither. */
+export function trackingLink(raw: string): string {
+  const link = extractLink(raw);
+  let post = false; try { post = !!link && /(^|\.)israelpost\.co\.il$/i.test(new URL(link).hostname); } catch { /* not a link */ }
+  if (link && (!post || postItem(link))) return link;
+  const n = postNumber(link ? raw.replace(link, ' ') : raw); // the post's page without a number would open an empty search
+  return n ? postTrackingUrl(n) : '';
 }
 
 type Ship = { id: number; name: string }; type Status = { id: number; title: string };
@@ -44,7 +60,7 @@ export function trackCard(o: any, pickup: number[]) {
   if (!o.trackingCode && ((o.items.length && !o.items.some((i: any) => i.mode !== 'digital')) || pickup.includes(o.shippingMethodId))) return '';
   const last = (o.memos || []).find((m: any) => m.text.startsWith(TRACK_MEMO)); // newest first
   const cur = trackingHref(o.trackingCode || '');
-  return card('מעקב משלוח', `<form data-ajax action="${AJ('orders', 'send_tracking', o.id)}" class="trk-form"><label class="form-label" for="trkIn">קישור מעקב הזמנה</label><input class="form-control" id="trkIn" name="trackingCode" dir="ltr" autocomplete="off" placeholder="https://" value="${esc(cur)}"><div class="form-text">מדביקים את הקישור של חברת המשלוחים, או את כל ההודעה שקיבלתם ממנה. ${o.email ? `המייל יישלח אל <span dir="ltr">${esc(o.email)}</span>` : 'אין כתובת מייל בהזמנה: הקישור יופיע רק באזור האישי של הלקוח'}.</div>
+  return card('מעקב משלוח', `<form data-ajax action="${AJ('orders', 'send_tracking', o.id)}" class="trk-form"><label class="form-label" for="trkIn">קישור מעקב הזמנה</label><input class="form-control" id="trkIn" name="trackingCode" dir="ltr" autocomplete="off" placeholder="RR123456789IL" value="${esc(cur)}"><div class="form-text">מספיק מספר המשלוח של דואר ישראל, והאתר בונה את הקישור. אפשר גם להדביק קישור מלא. ${o.email ? `המייל יישלח אל <span dir="ltr">${esc(o.email)}</span>` : 'אין כתובת מייל בהזמנה: הקישור יופיע רק באזור האישי של הלקוח'}.</div>
 <div class="d-flex flex-wrap gap-2 align-items-center mt-3"><button class="btn btn-sm btn-primary">${o.trackingCode ? 'שמירה ושליחה שוב ללקוח' : 'שמירה ושליחה ללקוח'}</button>${cur ? `<a class="btn btn-sm btn-light" href="${esc(cur)}" target="_blank" rel="noopener noreferrer">פתיחת הקישור</a>` : ''}${last ? `<span class="small text-muted">נשלח ללקוח ב־${dt(last.createdAt)}</span>` : ''}</div></form>`);
 }
 
@@ -57,8 +73,8 @@ export async function sendTracking(id: number, f: FormData) {
     if (!o.trackingCode) return { status: 'error', message: 'צריך להדביק קישור מעקב' };
     await db.order.update({ where: { id }, data: { trackingCode: '' } }); return { status: 'success', message: 'קישור המעקב הוסר', reload: true };
   }
-  const link = extractLink(raw);
-  if (!link) return { status: 'error', message: /^[A-Z0-9 -]{6,}$/i.test(raw) ? 'זה מספר מעקב ולא קישור. צריך להדביק את הקישור המלא, כדי שהלקוח יוכל ללחוץ ולעקוב' : 'לא נמצא קישור בטקסט. צריך להדביק קישור שמתחיל ב־https' };
+  const link = trackingLink(raw);
+  if (!link) return { status: 'error', message: extractLink(raw) ? 'בקישור הזה אין מספר משלוח. אפשר להזין רק את המספר, והאתר יבנה את הקישור' : 'לא נמצא כאן קישור או מספר משלוח. מספר של דואר ישראל כולל 13 תווים ונגמר ב־IL. לחברה אחרת מדביקים קישור מלא' };
   const statuses = await db.orderStatus.findMany({ select: { id: true, title: true } });
   const sent = statuses.find((s) => /החבילה נשלחה/.test(s.title));
   const closed = o.userStatusId != null && doneIds(statuses).includes(o.userStatusId); // a finished or cancelled order keeps its status

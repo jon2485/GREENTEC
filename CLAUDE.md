@@ -385,7 +385,9 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 ## 30. Tracking link for the customer (2026-12-24, owner: "we enter a link the customer can click and follow")
 
 - `lib/admin/tracking.ts`: button "קישור מעקב" on every paid order of the new site with something to ship (orders list → popup, admin.js `[data-track]`) and the
-  card "מעקב משלוח" on the order. The link alone or the courier's whole message can be pasted (`extractLink`); a bare number is refused.
+  card "מעקב משלוח" on the order. An Israel Post item number is enough (13 characters, ends in IL): `trackingLink` builds
+  `https://doar.israelpost.co.il/deliverytracking?itemcode=<number>`, the address the post's own site shows after a search (checked 2026-12-24). A full link, or a message
+  with one, is kept as pasted; the post's page without a number and any other number are refused.
 - `orders/send_tracking/{id}`: saves `Order.trackingCode`, status → "החבילה נשלחה!" (a finished / cancelled order keeps its status), ONE mail (`mailTracking`: button +
   the link as text) and an order memo with the time it was sent. Emptying the field on the order removes the link, no mail.
 - Orders list → "עוד לא נשלחו (n)" (`kind=tosend`): paid, shippable, not self-pickup, no link, no closing status. Changing the status in bulk also clears an order from it.

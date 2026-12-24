@@ -1,7 +1,7 @@
 import { test, expect, db, open, clean, newCustomer, loginAdmin } from './helpers';
 import { trackingHref } from '../../lib/orderMail';
 import { stagingAllowed } from '../../lib/mail';
-import { extractLink } from '../../lib/admin/tracking';
+import { extractLink, trackingLink } from '../../lib/admin/tracking';
 
 test.describe('עדכונים ללקוח על ההזמנה', () => {
   test('קישור מעקב: כתובת מלאה או מספר דואר ישראל', () => {
@@ -36,14 +36,14 @@ test.describe('עדכונים ללקוח על ההזמנה', () => {
     await loginAdmin(page);
     const o = await db.order.create({ data: { paymentStatus: 'completed', total: 20, email: 'e2e-admin-track@test.local', isTest: true } });
     await page.goto(`/admin?am=orders&ac=view&id=${o.id}`);
-    await page.locator('input[name="trackingCode"]').fill('RR987654321IL');
+    await page.locator('input[name="trackingCode"]').fill('987654321');
     const form = page.locator('form', { has: page.locator('input[name="trackingCode"]') });
     const [no] = await Promise.all([page.waitForResponse((x) => x.url().includes('send_tracking')), form.locator('button').last().click()]);
-    expect((await no.json()).status).toBe('error'); // a number is not a link (owner 2026-12-24)
-    await page.locator('input[name="trackingCode"]').fill('https://example.com/t/987');
+    expect((await no.json()).status).toBe('error'); // not a link and not a post item number
+    await page.locator('input[name="trackingCode"]').fill('RR987654321IL');
     const [r] = await Promise.all([page.waitForResponse((x) => x.url().includes('send_tracking')), form.locator('button').last().click()]);
     expect((await r.json()).status).toBe('success');
-    expect((await db.order.findUnique({ where: { id: o.id } }))?.trackingCode).toBe('https://example.com/t/987');
+    expect((await db.order.findUnique({ where: { id: o.id } }))?.trackingCode).toBe('https://doar.israelpost.co.il/deliverytracking?itemcode=RR987654321IL');
     await expect(page.locator('input[name="notify"]')).toHaveCount(1);
     await db.order.delete({ where: { id: o.id } });
   });
@@ -56,6 +56,15 @@ test.describe('עדכונים ללקוח על ההזמנה', () => {
     for (const bad of ['', 'RR123456789IL', 'javascript:alert(1)', 'https://localhost', 'המשלוח יצא', 'https://user:pw@evil.example.com/x']) expect(extractLink(bad)).toBe('');
   });
 
+  test('מספר משלוח של דואר ישראל הופך לקישור', () => {
+    const P = 'https://doar.israelpost.co.il/deliverytracking?itemcode=';
+    for (const ok of ['RR123456789IL', ' rr 123 456 789 il ', 'RR-123456789-IL', '\u200fRR123456789IL', 'מספר המשלוח: RR123456789IL. תודה', 'https://doar.israelpost.co.il/deliverytracking RR123456789IL']) expect(trackingLink(ok)).toBe(P + 'RR123456789IL');
+    expect(trackingLink('01123456789IL')).toBe(P + '01123456789IL');
+    // a full link stays exactly as pasted
+    for (const l of ['https://doar.israelpost.co.il/en/deliverytracking?itemcode=RR123456789IL', 'https://mypost.israelpost.co.il/itemtrace?itemcode=RR123456789IL', 'https://trk.example.com/RR123456789IL']) expect(trackingLink(l)).toBe(l);
+    for (const bad of ['', '123456789', 'RR12345678IL', 'XRR123456789IL', 'https://doar.israelpost.co.il/deliverytracking', 'https://doar.israelpost.co.il/deliverytracking?itemcode=']) expect(trackingLink(bad)).toBe('');
+  });
+
   test('רשימת ההזמנות: קישור מעקב, "עוד לא נשלחו" ומצב ההזמנה', async ({ page }) => {
     test.setTimeout(90_000); await page.setViewportSize({ width: 1440, height: 900 });
     const tag = 'E2E-T' + Date.now(); const ship = await db.shippingMethod.findFirst({ where: { NOT: { name: { contains: 'איסוף' } } } });
@@ -65,7 +74,8 @@ test.describe('עדכונים ללקוח על ההזמנה', () => {
       await loginAdmin(page); await page.goto(`/admin?am=orders&ac=manage&kind=tosend&name=${tag}`);
       const t = page.locator('.adm-table tbody'); await expect(t.locator('tr', { hasText: tag })).toHaveCount(1); await expect(t).toContainText(`${tag}-a`);
       await t.locator('[data-track]').click(); const dlg = page.locator('.trk-dlg'); await expect(dlg).toContainText('e2e-t@test.local');
-      await dlg.locator('textarea').fill('123456789012'); await dlg.locator('button.btn-primary').click(); await expect(dlg.locator('.trk-err')).toContainText('ולא קישור');
+      await dlg.locator('textarea').fill('123456789012'); await dlg.locator('button.btn-primary').click(); await expect(dlg.locator('.trk-err')).toContainText('לא נמצא כאן קישור או מספר');
+      await dlg.locator('textarea').fill('01123456789il'); await expect(dlg.locator('a.btn')).toHaveAttribute('href', 'https://doar.israelpost.co.il/deliverytracking?itemcode=01123456789IL');
       await dlg.locator('textarea').fill('החבילה בדרך https://trk.example.com/zz9.'); await expect(dlg.locator('a.btn')).toHaveAttribute('href', 'https://trk.example.com/zz9');
       await dlg.locator('button.btn-primary').click(); await expect(dlg).toHaveCount(0);
       await expect(t.locator('tr', { hasText: `${tag}-a` })).toHaveCount(0);          // left the "not sent yet" list by itself
