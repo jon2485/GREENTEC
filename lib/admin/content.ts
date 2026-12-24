@@ -1,5 +1,6 @@
 // Settings screens, menus, galleries, homepage design, countries, dashboard.
 import { expressIds, expressTag } from './express';
+import { orderPerson, userPerson } from './personSearch';
 import { db } from '@/lib/db';
 import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, fImage, badge, dt, shekel, tabs as tabsHtml, type Opt } from './ui';
 import { catOpts } from './products';
@@ -281,9 +282,9 @@ export async function findAll(q: string) {
   const n = /^\d+$/.test(q) ? Number(q) : 0;
   const ci = { contains: q, mode: 'insensitive' as const };
   const [orders, products, users] = await Promise.all([
-    db.order.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { orderNumber: { contains: q } }, { firstName: ci }, { lastName: ci }, { email: ci }, { phone: { contains: q } }] }, orderBy: { id: 'desc' }, take: 20 }),
+    db.order.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { orderNumber: { contains: q } }, { AND: orderPerson(q) }] }, orderBy: { id: 'desc' }, take: 20 }),
     db.product.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { name: ci }, { sku: ci }] }, orderBy: { id: 'desc' }, take: 20, select: { id: true, name: true, sku: true, status: true } }),
-    db.user.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { name: ci }, { email: ci }, { phone: { contains: q } }] }, orderBy: { id: 'desc' }, take: 20, select: { id: true, name: true, email: true, phone: true } }),
+    db.user.findMany({ where: { OR: [...(n && n < 2147483647 ? [{ id: n }] : []), { AND: userPerson(q) }] }, orderBy: { id: 'desc' }, take: 20, select: { id: true, name: true, email: true, phone: true } }),
   ]);
   const exp = await expressIds();
   return card(`הזמנות (${orders.length})`, table(['מספר הזמנה', 'שם מלא', 'תאריך', 'סה"כ', 'תשלום'], orders.map((o) => [`<a href="${A('orders', 'view', { id: o.id })}">${esc(o.orderNumber || String(o.id))}</a>${expressTag(exp, o)}`, esc(`${o.firstName} ${o.lastName}`), dt(o.createdAt), shekel(o.total), esc(o.paymentStatus)])), btn(A('orders', 'manage', { name: q }), 'בניהול הזמנות', 'btn-light')) +

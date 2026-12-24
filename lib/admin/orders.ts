@@ -10,6 +10,7 @@ import { vendorUsers as listVendors, vendorSales, hasVendorProducts, VENDOR_TYPE
 import { ids } from './products';
 import { phoneWaiting, isPhoneWaiting, telLink, doneBtn } from './phoneOrders';
 import { isExpress, expressIds, expressTag } from './express';
+import { orderPerson, words } from './personSearch';
 
 const payLabel = (s: string) => PAY_STATUS.find(([k]) => k === s)?.[1] || s;
 const payColor: Record<string, string> = { completed: 'success', pending: 'warning', failed: 'danger', cancelled: 'secondary', refunded: 'dark', processing: 'info', 'on-hold': 'secondary' };
@@ -21,7 +22,7 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
   const where: any = { deleted };
   if (sp.oid) where.id = +sp.oid;
   if (sp.onum) where.orderNumber = { contains: sp.onum };
-  if (sp.name) where.OR = [{ firstName: { contains: sp.name, mode: 'insensitive' } }, { lastName: { contains: sp.name, mode: 'insensitive' } }, { email: { contains: sp.name, mode: 'insensitive' } }, { phone: { contains: sp.name } }];
+  if (sp.name?.trim()) where.AND = orderPerson(sp.name); // every word, in any order: "משה כהן" is first + last name
   // עיר: ignores spaces/quotes typed differently ("תל אביב" finds "תל-אביב" too: dash and space are interchangeable)
   if (sp.city?.trim()) { const c = sp.city.trim(); const alt = c.includes('-') ? c.replace(/-/g, ' ') : c.replace(/ /g, '-'); where.AND = [...(where.AND || []), { OR: [{ city: { contains: c, mode: 'insensitive' } }, { city: { contains: alt, mode: 'insensitive' } }] }]; }
   if (sp.phone === 'wait') Object.assign(where, phoneWaiting()); // waiting for a call (alert box)
@@ -64,7 +65,8 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
     `<div class="d-flex gap-1">${btn(A('orders', 'view', { id: o.id }), 'צפייה', 'btn-light-primary')}${o.userId ? btn(A('user', 'edit_user', { id: o.userId }), 'משתמש', 'btn-light') : ''}${deleted ? actBtn(AJ('orders', 'restore', o.id), 'שחזור', '', 'btn-light-primary') : ''}</div>`,
   ])) + '</div>' + pager(A('orders', deleted ? 'deleted_list' : 'manage', qs), page, Math.ceil(total / per), total);
   const bulk = deleted ? '' : `<form id="bulkForm" data-ajax action="${AJ('orders', 'bulk_status')}" class="d-flex gap-2 align-items-end mb-3 flex-wrap"><label class="form-check mb-1 me-2"><input type="checkbox" class="form-check-input" data-check-all="sel"> <span class="form-check-label">בחר הכל</span></label><div><label class="form-label small mb-1">שינוי סטטוס גורף למסומנים</label><select class="form-select form-select-sm" name="userStatusId"><option value="">— מצב הזמנה —</option>${stOpts.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div><div><select class="form-select form-select-sm" name="paymentStatus"><option value="">— מצב תשלום —</option>${PAY_STATUS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div><button class="btn btn-sm btn-primary">שינוי סטטוס</button></form>`;
-  return card(deleted ? 'הזמנות שנמחקו' : 'ניהול הזמנות', kinds + filters + bulk + list);
+  // data-live: these parts are replaced while a filter is being typed (admin.js)
+  return card(deleted ? 'הזמנות שנמחקו' : 'ניהול הזמנות', `<div data-live>${kinds}</div>` + filters + bulk + `<div data-live>${list}</div>`);
 }
 export async function bulkStatus(f: FormData) {
   const sel = f.getAll('sel').map(Number); if (!sel.length) return { status: 'error', message: 'לא סומנו הזמנות' };
@@ -195,13 +197,13 @@ export async function abandonedCarts() {
 // ---------- משתמשים ----------
 export async function usersManage(sp: Record<string, string>) {
   const where: any = {};
-  if (sp.uid) where.id = +sp.uid; if (sp.email) where.email = { contains: sp.email, mode: 'insensitive' }; if (sp.name) where.name = { contains: sp.name, mode: 'insensitive' }; if (sp.phone) where.phone = { contains: sp.phone }; if (sp.type) where.type = +sp.type;
+  if (sp.uid) where.id = +sp.uid; if (sp.email) where.email = { contains: sp.email, mode: 'insensitive' }; if (sp.name?.trim()) where.AND = words(sp.name).map((w) => ({ name: { contains: w, mode: 'insensitive' } })); if (sp.phone) where.phone = { contains: sp.phone }; if (sp.type) where.type = +sp.type;
   const per = 50; const page = Math.max(1, +sp.page || 1);
   const [rows, total] = await Promise.all([db.user.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * per, take: per }), db.user.count({ where })]);
   const qs = Object.fromEntries(Object.entries(sp).filter(([k]) => !['page', 'am', 'ac'].includes(k)));
-  return card('ניהול משתמשים', filterBar('user', 'manage', fcol('uid', 'ID', sp.uid, 'number', 'col-4 col-md-1') + fcol('email', 'שם משתמש (כתובת מייל)', sp.email) + fcol('name', 'שם מלא', sp.name) + fcol('phone', 'טלפון', sp.phone) + fcolSel('type', 'סוג', sp.type, USER_TYPES)) +
+  return card('ניהול משתמשים', filterBar('user', 'manage', fcol('uid', 'ID', sp.uid, 'number', 'col-4 col-md-1') + fcol('email', 'שם משתמש (כתובת מייל)', sp.email) + fcol('name', 'שם מלא', sp.name) + fcol('phone', 'טלפון', sp.phone) + fcolSel('type', 'סוג', sp.type, USER_TYPES)) + '<div data-live>' +
     table(['ID', 'שם משתמש (כתובת מייל)', 'שם מלא', 'טלפון', 'סוג', 'פעיל', 'last active', 'תאריך הרשמה', 'פעולות'], rows.map((u) => [String(u.id), `<span dir="ltr">${esc(u.email)}</span>`, esc(u.name), `<span dir="ltr">${esc(u.phone)}</span>`, esc(USER_TYPES.find(([k]) => k === u.type)?.[1] || u.type), u.active ? '✓' : '✗', dt(u.lastSeen), dt(u.createdAt, false), btn(A('user', 'edit_user', { id: u.id }), 'כרטיס', 'btn-light-primary')])) +
-    pager(A('user', 'manage', qs), page, Math.ceil(total / per), total), btn(AJ('user', 'export') + '?' + new URLSearchParams(qs as any).toString(), 'ייצוא', 'btn-light') + ' ' + btn(A('admin', 'createUser'), 'הוספת משתמש'));
+    pager(A('user', 'manage', qs), page, Math.ceil(total / per), total) + '</div>', btn(AJ('user', 'export') + '?' + new URLSearchParams(qs as any).toString(), 'ייצוא', 'btn-light') + ' ' + btn(A('admin', 'createUser'), 'הוספת משתמש'));
 }
 export async function userEdit(id: number, sp: Record<string, string> = {}) {
   const u = await db.user.findUnique({ where: { id }, include: { orders: { orderBy: { id: 'desc' }, take: 100 }, credits: { orderBy: { id: 'desc' } }, grants: { include: { product: { select: { id: true, name: true } } }, orderBy: { id: 'desc' } } } });

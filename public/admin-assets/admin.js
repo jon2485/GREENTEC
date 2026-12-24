@@ -449,3 +449,51 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { va
   setInterval(check, 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 })();
+
+// ---- search while typing (owner 2026-12-24): the orders / customers lists filter themselves, and the top bar shows results under it ----
+(function () {
+  function typed(input, wait, fn) { var t; input.addEventListener('input', function (e) { if (e.isComposing) return; clearTimeout(t); t = setTimeout(fn, wait); }); }
+  // one request at a time: a newer letter cancels the older request, so an old answer never replaces a newer one
+  function loader() {
+    var ctl = null;
+    return function (url, done, fail) {
+      if (ctl) ctl.abort(); var c = ctl = new AbortController();
+      fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: c.signal }).then(function (r) { if (r.status === 401) { location.reload(); throw 0; } return r.json(); })
+        .then(function (d) { if (c !== ctl) return; if (d.status === 'success') done(d.html); else fail && fail(); })
+        .catch(function (e) { if (c === ctl && !(e && e.name === 'AbortError')) fail && fail(); });
+    };
+  }
+
+  var parts = [].slice.call(document.querySelectorAll('.adm-content [data-live]')), form = document.querySelector('.adm-content .adm-filters');
+  if (form && parts.length) {
+    var load = loader(), cur = function () { var p = new URLSearchParams(new FormData(form)); [].slice.call(p.entries()).forEach(function (e) { if (e[1].trim() === '') p.delete(e[0]); }); return p.toString(); };
+    var last = cur();
+    var run = function () {
+      var q = cur(); if (q === last) return; last = q;
+      parts.forEach(function (p) { p.classList.add('adm-wait'); });
+      load('/admin/adminAjax/search/list?' + q, function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html'), fresh = doc.querySelectorAll('[data-live]');
+        parts.forEach(function (p, i) { p.classList.remove('adm-wait'); if (fresh[i]) p.innerHTML = fresh[i].innerHTML; });
+        history.replaceState(null, '', '/admin?' + q); // refresh / back keep what was typed
+        var on = form.parentNode.querySelector('.adm-filter-on'); if (on) on.hidden = ![].some.call(form.querySelectorAll('input:not([type=hidden]), select'), function (i) { return i.value !== ''; });
+      }, function () { last = ''; parts.forEach(function (p) { p.classList.remove('adm-wait'); }); });
+    };
+    form.querySelectorAll('input[type=text], input[type=number]').forEach(function (i) { i.autocomplete = 'off'; typed(i, 250, run); });
+  }
+
+  var box = document.querySelector('.adm-search'), inp = box && box.querySelector('input[type=search]'); if (!inp) return;
+  var top = loader(), pan = document.createElement('div'); pan.className = 'adm-live'; pan.hidden = true; box.appendChild(pan); inp.autocomplete = 'off';
+  function hide() { pan.hidden = true; }
+  typed(inp, 250, function () {
+    var q = inp.value.trim(); if (q.length < 2) { hide(); return; }
+    top('/admin/adminAjax/search/top?q=' + encodeURIComponent(q), function (html) { if (inp.value.trim().length < 2) return; pan.innerHTML = html; pan.hidden = !html; }, hide);
+  });
+  inp.addEventListener('focus', function () { if (pan.innerHTML && inp.value.trim().length > 1) pan.hidden = false; });
+  document.addEventListener('click', function (e) { if (!box.contains(e.target)) hide(); });
+  box.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { hide(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || pan.hidden) return;
+    var l = [].slice.call(pan.querySelectorAll('a')), i = l.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1); e.preventDefault();
+    if (i < 0) inp.focus(); else if (l[i]) l[i].focus();
+  });
+})();

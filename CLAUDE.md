@@ -363,3 +363,10 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - `lib/admin/express.ts`: express = the order's shipping method name contains "אקספרס" / "express". Orange tag "משלוח אקספרס" + coloured row in
   every admin order list (orders, dashboard, search, user card, customer popup, phone box), an orange strip on the order itself, and
   "אקספרס!" at the start of the subject + a strip in the shop's new-order mail. The customer's mails and the shipping label are unchanged.
+
+## 28. Search while typing in the admin (2026-12-24, owner)
+
+- Orders, deleted orders and customers lists: a text filter works while typing (250 ms after the last letter). The parts marked `data-live` are
+  replaced from `GET adminAjax/search/list?am=&ac=&…` (the same screen function, allowed screens only); the address keeps the filter.
+- Top bar: `adminAjax/search/top?q=` shows customers, orders and products under the box; Enter still opens the full results.
+- `lib/admin/personSearch.ts`: every typed word must match (first name, last name, e-mail or phone), in any order – use it for any customer search.

@@ -205,6 +205,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ p: strin
   if (!user) return NextResponse.json(err('נדרשת התחברות'), { status: 401 });
   // "תשלום בטלפון" orders waiting for a call – asked every minute by every open admin screen
   if (k(mod, action) === 'orders/phone_alert') return NextResponse.json(ok('', await (await import('@/lib/admin/phoneOrders')).phoneAlert()));
+  // while typing: the same list screen with the typed filters (only the lists that ask for it), and the top bar search
+  if (k(mod, action) === 'search/list') {
+    const sp = Object.fromEntries(url.searchParams); const am = sp.am || '', ac = sp.ac || '';
+    if (!['orders/manage', 'orders/deleted_list', 'user/manage'].includes(`${am}/${ac}`)) return NextResponse.json(err('מסך לא מוכר'), { status: 400 });
+    return NextResponse.json(ok('', { html: await (await import('@/lib/admin/screen')).screen(am, ac, 0, sp, user) }));
+  }
+  if (k(mod, action) === 'search/top') return NextResponse.json(ok('', { html: await (await import('@/lib/admin/personSearch')).liveSearch(url.searchParams.get('q') || '') }));
   if (k(mod, action) === 'products/lookup') return NextResponse.json(await handle(mod, action, id, new FormData(), url, user));
   if (k(mod, action) === 'media/list') { // "בחירה": images already in the bucket
     if (!storageReady()) return NextResponse.json({ items: [] });
