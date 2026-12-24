@@ -534,3 +534,19 @@ a.btn.adm-call, a.btn.adm-call:hover, a.btn.adm-call i { color: #fff !important;
 .adm-live-i > span { font-size: 13px; color: #4e5e6a; }
 .adm-live-none { padding: 14px; color: #4e5e6a; text-align: center; }
 @media (max-width: 991.98px) { .adm-live { top: 100%; inset-inline: 0; border-radius: 0 0 6px 6px; } .adm-live-i { padding: 11px 16px; } }
+
+/* Tracking link for the customer (owner 2026-12-24) */
+.trk-btn { white-space: nowrap; }
+.trk-dlg { max-width: 520px; }
+.trk-dlg textarea { resize: vertical; }
+.trk-to { margin: 12px 0 0; font-weight: 600; }
+.trk-err { color: #b3261e; font-weight: 700; margin-top: 8px; }
+.trk-err:empty { display: none; }
+@media (max-width: 991.98px) {
+  .ord-row:has(.trk-btn) { flex-wrap: wrap; }
+  .ord-row:has(.trk-btn) .ord-main { flex-basis: calc(100% - 40px); }
+  .ord-row .trk-btn { min-height: 44px; margin-inline-start: 30px; padding-inline: 14px; }
+  .trk-dlg .btn { min-height: 44px; }
+}
+/* a link drawn as a full-colour button: white text like the real buttons (the general link colour won before) */
+body.adm a.btn-primary, body.adm a.btn-success, body.adm a.btn-danger { color: #fff; }

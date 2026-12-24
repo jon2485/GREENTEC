@@ -381,3 +381,11 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - "לא להציג לספק" (owner 2026-12-24): a button per order in user card → הזמנות ספק (`orders/vendor_hide_order/{order}`, `hideVendorOrder`): sets
   `OrderItem.vendorHidden` on every line of that order that belongs to this supplier (never another supplier's). The row stays on the screen with
   "להציג שוב"; later it is under "הזמנות שלא מוצגות לספק (n)" (`sp_hidden=1`). Same field as "לא להציג לאמן" in the order, so it also leaves the report.
+
+## 30. Tracking link for the customer (2026-12-24, owner: "we enter a link the customer can click and follow")
+
+- `lib/admin/tracking.ts`: button "קישור מעקב" on every paid order of the new site with something to ship (orders list → popup, admin.js `[data-track]`) and the
+  card "מעקב משלוח" on the order. The link alone or the courier's whole message can be pasted (`extractLink`); a bare number is refused.
+- `orders/send_tracking/{id}`: saves `Order.trackingCode`, status → "החבילה נשלחה!" (a finished / cancelled order keeps its status), ONE mail (`mailTracking`: button +
+  the link as text) and an order memo with the time it was sent. Emptying the field on the order removes the link, no mail.
+- Orders list → "עוד לא נשלחו (n)" (`kind=tosend`): paid, shippable, not self-pickup, no link, no closing status. Changing the status in bulk also clears an order from it.

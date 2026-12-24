@@ -1,6 +1,7 @@
 import { test, expect, db, open, clean, newCustomer, loginAdmin } from './helpers';
 import { trackingHref } from '../../lib/orderMail';
 import { stagingAllowed } from '../../lib/mail';
+import { extractLink } from '../../lib/admin/tracking';
 
 test.describe('עדכונים ללקוח על ההזמנה', () => {
   test('קישור מעקב: כתובת מלאה או מספר דואר ישראל', () => {
@@ -37,10 +38,40 @@ test.describe('עדכונים ללקוח על ההזמנה', () => {
     await page.goto(`/admin?am=orders&ac=view&id=${o.id}`);
     await page.locator('input[name="trackingCode"]').fill('RR987654321IL');
     const form = page.locator('form', { has: page.locator('input[name="trackingCode"]') });
-    const [r] = await Promise.all([page.waitForResponse((x) => x.url().includes('save_customer')), form.locator('button').last().click()]);
+    const [no] = await Promise.all([page.waitForResponse((x) => x.url().includes('send_tracking')), form.locator('button').last().click()]);
+    expect((await no.json()).status).toBe('error'); // a number is not a link (owner 2026-12-24)
+    await page.locator('input[name="trackingCode"]').fill('https://example.com/t/987');
+    const [r] = await Promise.all([page.waitForResponse((x) => x.url().includes('send_tracking')), form.locator('button').last().click()]);
     expect((await r.json()).status).toBe('success');
-    expect((await db.order.findUnique({ where: { id: o.id } }))?.trackingCode).toBe('RR987654321IL');
+    expect((await db.order.findUnique({ where: { id: o.id } }))?.trackingCode).toBe('https://example.com/t/987');
     await expect(page.locator('input[name="notify"]')).toHaveCount(1);
     await db.order.delete({ where: { id: o.id } });
+  });
+
+  test('הקישור מתוך מה שהודבק', () => {
+    expect(extractLink('https://a.co.il/t?x=1&y=2')).toBe('https://a.co.il/t?x=1&y=2');
+    expect(extractLink('שלום, החבילה שלך בדרך: https://trk.example.com/ab12. יום טוב')).toBe('https://trk.example.com/ab12');
+    expect(extractLink('\u200fhttps://trk.example.com/ab12\u200f')).toBe('https://trk.example.com/ab12');
+    expect(extractLink('trk.example.com/ab12')).toBe('https://trk.example.com/ab12');
+    for (const bad of ['', 'RR123456789IL', 'javascript:alert(1)', 'https://localhost', 'המשלוח יצא', 'https://user:pw@evil.example.com/x']) expect(extractLink(bad)).toBe('');
+  });
+
+  test('רשימת ההזמנות: קישור מעקב, "עוד לא נשלחו" ומצב ההזמנה', async ({ page }) => {
+    test.setTimeout(90_000); await page.setViewportSize({ width: 1440, height: 900 });
+    const tag = 'E2E-T' + Date.now(); const ship = await db.shippingMethod.findFirst({ where: { NOT: { name: { contains: 'איסוף' } } } });
+    const mk = (n: string, x: any = {}, mode = 'physical') => db.order.create({ data: { orderNumber: `${tag}-${n}`, firstName: 'בודק', lastName: tag, email: 'e2e-t@test.local', paymentStatus: 'completed', paidAt: new Date(), total: 20, shippingMethodId: ship?.id ?? null, ...x, items: { create: [{ name: 'דיסק', mode, quantity: 1, price: 20 }] } } });
+    const a = await mk('a'); await mk('digital', {}, 'digital'); await mk('unpaid', { paymentStatus: 'pending' }); await mk('old', { legacy: true });
+    try {
+      await loginAdmin(page); await page.goto(`/admin?am=orders&ac=manage&kind=tosend&name=${tag}`);
+      const t = page.locator('.adm-table tbody'); await expect(t.locator('tr', { hasText: tag })).toHaveCount(1); await expect(t).toContainText(`${tag}-a`);
+      await t.locator('[data-track]').click(); const dlg = page.locator('.trk-dlg'); await expect(dlg).toContainText('e2e-t@test.local');
+      await dlg.locator('textarea').fill('123456789012'); await dlg.locator('button.btn-primary').click(); await expect(dlg.locator('.trk-err')).toContainText('ולא קישור');
+      await dlg.locator('textarea').fill('החבילה בדרך https://trk.example.com/zz9.'); await expect(dlg.locator('a.btn')).toHaveAttribute('href', 'https://trk.example.com/zz9');
+      await dlg.locator('button.btn-primary').click(); await expect(dlg).toHaveCount(0);
+      await expect(t.locator('tr', { hasText: `${tag}-a` })).toHaveCount(0);          // left the "not sent yet" list by itself
+      const o = await db.order.findUnique({ where: { id: a.id } }); expect(o?.trackingCode).toBe('https://trk.example.com/zz9');
+      expect((await db.orderStatus.findUnique({ where: { id: o!.userStatusId! } }))?.title).toContain('החבילה נשלחה');
+      await page.goto(`/admin?am=orders&ac=manage&name=${tag}`); await expect(t.locator('tr', { hasText: tag })).toHaveCount(4); await expect(t.locator('[data-track]')).toHaveText(['קישור נשלח']);
+    } finally { await db.order.deleteMany({ where: { orderNumber: { startsWith: tag } } }); }
   });
 });

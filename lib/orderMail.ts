@@ -84,7 +84,7 @@ export async function mailTracking(orderId: number) {
   try {
     const o = await load(orderId); if (!o || !o.trackingCode) return false;
     const code = o.trackingCode.trim();
-    const body = `${hello(o)}<p>החבילה של הזמנה מספר <b dir="ltr">${esc(num(o))}</b> נשלחה אליך.</p>${/^https?:\/\//i.test(code) ? '' : `<p>מספר מעקב: <b dir="ltr">${esc(code)}</b></p>`}${button(trackingHref(code), 'למעקב אחר החבילה')}<p style="font-size:14px">אפשר לראות את קישור המעקב בכל עת באזור האישי, תחת "ההזמנות שלי".</p>`;
+    const body = `${hello(o)}<p>החבילה של הזמנה מספר <b dir="ltr">${esc(num(o))}</b> נשלחה אליך.</p>${/^https?:\/\//i.test(code) ? '' : `<p>מספר מעקב: <b dir="ltr">${esc(code)}</b></p>`}${button(trackingHref(code), 'למעקב אחר החבילה')}<p style="font-size:14px">הכפתור לא נפתח? אפשר להעתיק את הקישור לדפדפן:<br><span dir="ltr" style="word-break:break-all">${esc(trackingHref(code))}</span></p><p style="font-size:14px">אפשר לראות את קישור המעקב בכל עת באזור האישי, תחת "ההזמנות שלי".</p>`;
     return await send(o, `החבילה שלך נשלחה – הזמנה ${num(o)}`, 'החבילה שלך בדרך!', body);
   } catch { return false; }
 }

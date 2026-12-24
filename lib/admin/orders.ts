@@ -11,6 +11,7 @@ import { ids } from './products';
 import { phoneWaiting, isPhoneWaiting, telLink, doneBtn } from './phoneOrders';
 import { isExpress, expressIds, expressTag } from './express';
 import { orderPerson, words } from './personSearch';
+import { SHIP_MODES, toSendWhere, trackBtn, trackCard, doneIds, pickupIds } from './tracking';
 
 const payLabel = (s: string) => PAY_STATUS.find(([k]) => k === s)?.[1] || s;
 const payColor: Record<string, string> = { completed: 'success', pending: 'warning', failed: 'danger', cancelled: 'secondary', refunded: 'dark', processing: 'info', 'on-hold': 'secondary' };
@@ -31,8 +32,11 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
   if (sp.ps) where.paymentStatus = sp.ps;
   if (sp.us) where.userStatusId = +sp.us;
   // סוג הזמנה (owner 2026-12-20): orders with something to ship vs download-only
-  const SHIP_MODES = ['physical', 'both', 'link', 'checkout'];
   if (sp.kind === 'physical') where.items = { some: { mode: { in: SHIP_MODES } } };
+  // "עוד לא נשלחו" (owner 2026-12-24): paid, something to ship, no tracking link yet
+  const [allSt, allShips] = await Promise.all([db.orderStatus.findMany({ select: { id: true, title: true } }), db.shippingMethod.findMany({ select: { id: true, name: true } })]);
+  const toSend = toSendWhere(allSt, allShips);
+  if (sp.kind === 'tosend' && !deleted) where.AND = [...(where.AND || []), toSend];
   if (sp.kind === 'digital') where.items = { some: {}, none: { mode: { in: SHIP_MODES } } };
   if (sp.from || sp.to) where.createdAt = { ...(sp.from ? { gte: israelDay(sp.from) } : {}), ...(sp.to ? { lte: israelDay(sp.to, true) } : {}) };
   const per = 50; const page = Math.max(1, +sp.page || 1);
@@ -45,22 +49,23 @@ export async function ordersManage(sp: Record<string, string>, deleted = false) 
   const stOpts: Opt[] = statuses.map((s) => [s.id, s.title]);
   const filters = filterBar('orders', deleted ? 'deleted_list' : 'manage', fcol('oid', 'ID', sp.oid, 'number', 'col-6 col-md-1') + fcol('onum', 'מספר הזמנה', sp.onum) + fcol('name', 'שם מלא / מייל / טלפון', sp.name) +
     `<div class="col-6 col-md-2"><label class="form-label small mb-1">עיר</label><input class="form-control form-control-sm" name="city" value="${esc(sp.city || '')}" list="admCities" autocomplete="off"><datalist id="admCities">${[...new Set(cities.map((c) => c.city.trim()))].map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>` +
-    fcolSel('pm', 'שיטת תשלום', sp.pm, PAY_METHODS) + fcolSel('ship', 'שיטת משלוח', sp.ship, ships.map((s) => [s.id, s.name])) + fcolSel('ps', 'מצב תשלום', sp.ps, PAY_STATUS) + fcolSel('us', 'מצב הזמנה', sp.us, stOpts) + fcolSel('kind', 'סוג הזמנה', sp.kind, [['physical', 'פיזיות (משלוח)'], ['digital', 'דיגיטליות בלבד']]) +
+    fcolSel('pm', 'שיטת תשלום', sp.pm, PAY_METHODS) + fcolSel('ship', 'שיטת משלוח', sp.ship, ships.map((s) => [s.id, s.name])) + fcolSel('ps', 'מצב תשלום', sp.ps, PAY_STATUS) + fcolSel('us', 'מצב הזמנה', sp.us, stOpts) + fcolSel('kind', 'סוג הזמנה', sp.kind, [['physical', 'פיזיות (משלוח)'], ...(deleted ? [] : [['tosend', 'עוד לא נשלחו'] as Opt]), ['digital', 'דיגיטליות בלבד']]) +
     fcol('from', 'מתאריך', sp.from, 'date') + fcol('to', 'עד תאריך', sp.to, 'date'));
   const qs = Object.fromEntries(Object.entries(sp).filter(([k]) => !['page', 'am', 'ac'].includes(k)));
   const kindLink = (k: string, l: string) => { const q = { ...qs } as Record<string, string>; if (k) q.kind = k; else delete q.kind; return `<a class="btn btn-sm ${(sp.kind || '') === k ? 'btn-primary' : 'btn-light'}" href="${A('orders', deleted ? 'deleted_list' : 'manage', q)}">${l}</a>`; };
-  const kinds = `<div class="d-flex gap-2 flex-wrap align-items-center mb-3"><span class="small text-muted">סוג הזמנה:</span>${kindLink('', 'הכל')}${kindLink('physical', 'פיזיות (משלוח)')}${kindLink('digital', 'דיגיטליות בלבד')}</div>`;
+  const kinds = `<div class="d-flex gap-2 flex-wrap align-items-center mb-3"><span class="small text-muted">סוג הזמנה:</span>${kindLink('', 'הכל')}${kindLink('physical', 'פיזיות (משלוח)')}${deleted ? '' : kindLink('tosend', `עוד לא נשלחו (${(await db.order.count({ where: toSend })).toLocaleString('he-IL')})`)}${kindLink('digital', 'דיגיטליות בלבד')}</div>`;
   // hover an order → the products in it (owner 2026-12-20)
   const MODE_HE: Record<string, string> = { digital: 'הורדה', physical: 'פיזי', both: 'פיזי + הורדה', link: 'פיזי', checkout: 'פיזי' };
   const itemsPop = (o: any) => esc(`<b>מוצרים בהזמנה #${esc(o.orderNumber || String(o.id))}</b>` + (o.items.length ? `<ul>${o.items.map((i: any) => `<li><span class="ord-pop-q">${i.quantity}×</span> ${esc(i.name)}${MODE_HE[i.mode] ? ` <small>(${MODE_HE[i.mode]})</small>` : ''}</li>`).join('')}</ul>` : '<div>אין מוצרים</div>'));
   const shipName = (id: number | null) => ships.find((s) => s.id === id)?.name || '';
   const exp = new Set(ships.filter((s) => isExpress(s.name)).map((s) => s.id)); // express courier: a bright tag and a coloured row
+  const done = doneIds(statuses), pick = pickupIds(ships); const trk = (o: any) => trackBtn(o, done, pick);
   // phones / tablets: one compact line per order (the full table stays on desktop)
   const compact = `<div class="ord-list d-lg-none">${rows.length ? rows.map((o) => { const st = statuses.find((x) => x.id === o.userStatusId)?.title || '';
-    return `<div class="ord-row${o.paymentStatus === 'completed' ? '' : ' ord-unpaid'}">${deleted ? '' : `<input type="checkbox" class="form-check-input" name="sel" value="${o.id}" form="bulkForm" aria-label="בחירת הזמנה ${o.id}">`}<a class="ord-main" href="${A('orders', 'view', { id: o.id })}"><span class="ord-l1"><b>#${esc(o.orderNumber || String(o.id))}</b>${o.isTest ? ' ' + badge('בדיקה', 'info') : ''}<span class="ord-name cust-link" data-customer="${o.id}" role="button">${esc(`${o.firstName} ${o.lastName}`.trim())}</span><span class="ord-sum">${shekel(o.total)}</span></span><span class="ord-l2">${expressTag(exp, o)}<span>${dt(o.createdAt)}</span>${isPhoneWaiting(o) ? badge('להתקשר ללקוח', 'danger') : ''}${badge(payLabel(o.paymentStatus), payColor[o.paymentStatus] || 'secondary')}${st ? `<span class="ord-st">${esc(st)}</span>` : ''}</span></a>${deleted ? actBtn(AJ('orders', 'restore', o.id), 'שחזור', '', 'btn-light-primary') : ''}</div>`; }).join('') : '<div class="text-center text-muted py-4">אין נתונים</div>'}</div>`;
+    return `<div class="ord-row${o.paymentStatus === 'completed' ? '' : ' ord-unpaid'}">${deleted ? '' : `<input type="checkbox" class="form-check-input" name="sel" value="${o.id}" form="bulkForm" aria-label="בחירת הזמנה ${o.id}">`}<a class="ord-main" href="${A('orders', 'view', { id: o.id })}"><span class="ord-l1"><b>#${esc(o.orderNumber || String(o.id))}</b>${o.isTest ? ' ' + badge('בדיקה', 'info') : ''}<span class="ord-name cust-link" data-customer="${o.id}" role="button">${esc(`${o.firstName} ${o.lastName}`.trim())}</span><span class="ord-sum">${shekel(o.total)}</span></span><span class="ord-l2">${expressTag(exp, o)}<span>${dt(o.createdAt)}</span>${isPhoneWaiting(o) ? badge('להתקשר ללקוח', 'danger') : ''}${badge(payLabel(o.paymentStatus), payColor[o.paymentStatus] || 'secondary')}${st ? `<span class="ord-st">${esc(st)}</span>` : ''}</span></a>${deleted ? actBtn(AJ('orders', 'restore', o.id), 'שחזור', '', 'btn-light-primary') : ''}${trk(o)}</div>`; }).join('') : '<div class="text-center text-muted py-4">אין נתונים</div>'}</div>`;
   const list = compact + '<div class="d-none d-lg-block">' + table([deleted ? '' : '<input type="checkbox" class="form-check-input" data-check-all title="בחר הכל" aria-label="בחר הכל">', 'ID', 'מספר הזמנה', 'שם מלא', 'תאריך יצירה', 'סה"כ לתשלום', 'שיטת תשלום', 'משלוחים', 'מצב תשלום', 'מצב הזמנה', 'עיר', 'טלפון', 'פעולות'], rows.map((o) => [
     deleted ? '' : `<input type="checkbox" class="form-check-input" name="sel" value="${o.id}" form="bulkForm">`, `<a href="${A('orders', 'view', { id: o.id })}">${o.id}</a>`, `<a href="${A('orders', 'view', { id: o.id })}" data-items="${itemsPop(o)}">${esc(o.orderNumber || String(o.id))}</a>${o.isTest ? ' ' + badge('בדיקה', 'info') : ''}${o.items.some((i: any) => i.stockOut) ? ' ' + badge('המלאי אזל', 'danger') : ''}${isPhoneWaiting(o) ? ' ' + badge('להתקשר ללקוח', 'danger') : ''}${expressTag(exp, o)}`,
-    `<a href="#" class="cust-link" data-customer="${o.id}" title="פרטי הלקוח וההזמנות הקודמות שלו">${esc(`${o.firstName} ${o.lastName}`.trim() || o.email || 'לקוח')}</a>`, dt(o.createdAt), shekel(o.total), methodLabel(o.paymentMethod), esc(shipName(o.shippingMethodId)),
+    `<a href="#" class="cust-link" data-customer="${o.id}" title="פרטי הלקוח וההזמנות הקודמות שלו">${esc(`${o.firstName} ${o.lastName}`.trim() || o.email || 'לקוח')}</a>`, dt(o.createdAt), shekel(o.total), methodLabel(o.paymentMethod), esc(shipName(o.shippingMethodId)) + (trk(o) ? `<div class="mt-1">${trk(o)}</div>` : ''),
     badge(payLabel(o.paymentStatus), payColor[o.paymentStatus] || 'secondary'), esc(statuses.find((s) => s.id === o.userStatusId)?.title || ''), esc(o.city), `<span dir="ltr">${esc(o.phone)}</span>`,
     `<div class="d-flex gap-1">${btn(A('orders', 'view', { id: o.id }), 'צפייה', 'btn-light-primary')}${o.userId ? btn(A('user', 'edit_user', { id: o.userId }), 'משתמש', 'btn-light') : ''}${deleted ? actBtn(AJ('orders', 'restore', o.id), 'שחזור', '', 'btn-light-primary') : ''}</div>`,
   ])) + '</div>' + pager(A('orders', deleted ? 'deleted_list' : 'manage', qs), page, Math.ceil(total / per), total);
@@ -104,7 +109,7 @@ export async function orderView(id: number, viewer?: any) {
     ? `<p class="m-0">חשבונית מס / קבלה <b dir="ltr">${esc(o.invoiceNumber)}</b>${o.invoiceUrl ? ` · <a href="${esc(o.invoiceUrl)}" target="_blank" rel="noopener">צפייה בחשבונית</a>` : ''}</p>`
     : `${o.invoiceError ? `<div class="small ${/^תצוגה מקדימה תקינה/.test(o.invoiceError) ? 'text-success' : 'text-danger'} mb-2">${esc(o.invoiceError)}</div>` : ''}<p class="small text-muted mb-2">${im === 'off' ? 'חשבונית ירוקה לא מחוברת.' : im === 'preview' ? 'מצב בדיקה: נבנית תצוגה מקדימה בלבד, לא מופקת חשבונית אמיתית.' : o.legacy ? 'הזמנה מהאתר הישן – החשבונית שלה הופקה שם.' : 'חשבונית מופקת אוטומטית אחרי התשלום.'}</p>${im !== 'off' && o.paymentStatus === 'completed' ? actBtn(AJ('orders', 'invoice', id), im === 'live' ? 'הפקת חשבונית עכשיו' : 'בדיקת חשבונית (תצוגה מקדימה)', im === 'live' ? 'להפיק חשבונית מס / קבלה אמיתית להזמנה הזו ולשלוח אותה ללקוח?' : '', 'btn-light-primary') : ''}${im !== 'off' ? ` <a class="btn btn-sm btn-light" target="_blank" href="/admin/invoice-preview/${id}">PDF לדוגמה</a>` : ''}`);
   const fld = (list: string[]) => `<div class="row">${list.map((x) => { const [k, l] = x.split(':'); return `<div class="col-md-6">${fText(k, l, (o as any)[k])}</div>`; }).join('')}</div>`;
-  const right = form(AJ('orders', 'save_customer', id), card('פרטי לקוח', fld(['firstName:שם פרטי', 'lastName:שם משפחה', 'email:מייל', 'phone:טלפון']) + (o.userId ? `<p class="small mb-0">משתמש: <a href="${A('user', 'edit_user', { id: o.userId })}">#${o.userId} ${esc(o.user?.email || '')}</a></p>` : '<p class="small text-muted mb-0">הזמנת אורח</p>')) + card('פרטי משלוח', fld(['address:כתובת', 'houseNumber:מספר בית', 'apartment:דירה', 'floor:קומה', 'city:עיר', 'zip:מיקוד', 'country:ארץ', 'trackingCode:קישור מעקב הזמנה'])), 'שמירת פרטים');
+  const right = form(AJ('orders', 'save_customer', id), card('פרטי לקוח', fld(['firstName:שם פרטי', 'lastName:שם משפחה', 'email:מייל', 'phone:טלפון']) + (o.userId ? `<p class="small mb-0">משתמש: <a href="${A('user', 'edit_user', { id: o.userId })}">#${o.userId} ${esc(o.user?.email || '')}</a></p>` : '<p class="small text-muted mb-0">הזמנת אורח</p>')) + card('פרטי משלוח', fld(['address:כתובת', 'houseNumber:מספר בית', 'apartment:דירה', 'floor:קומה', 'city:עיר', 'zip:מיקוד', 'country:ארץ'])), 'שמירת פרטים');
   // shipping label (owner 2026-12-20): ready to copy / print, in the owner's own layout
   const lblPhone = (v: string) => { let d = String(v || '').replace(/[^\d+]/g, ''); if (d.startsWith('+972')) d = '0' + d.slice(4); else if (d.startsWith('972') && d.length === 12) d = '0' + d.slice(3); return /^0\d{9}$/.test(d) ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : String(v || '').trim(); };
   // the address field often holds the whole address ("street, 3/47, city, Israel, zip") – keep only street + number, as in the template
@@ -139,7 +144,7 @@ export async function orderView(id: number, viewer?: any) {
   const outs = o.items.filter((i) => i.stockOut);
   const stockAlert = outs.length ? `<div class="alert alert-danger d-flex gap-2 align-items-start mb-3" role="alert"><i class="icon-exclamation"></i><div><b>המלאי אזל בעקבות הזמנה זו</b><ul class="mb-0 mt-1 ps-0" style="list-style:none">${outs.map((i) => `<li>${i.productId ? `<a href="${A('products', 'edit', { id: i.productId })}">${esc(i.name)}</a>` : esc(i.name)} – הכמות במלאי ירדה ל־0</li>`).join('')}</ul></div></div>` : '';
   return `<div class="adm-orderhead"><h2 class="h4 m-0">הזמנה #${o.id} ${badge(payLabel(o.paymentStatus), payColor[o.paymentStatus])}</h2><div class="adm-orderhead-sub">${esc(`${o.firstName} ${o.lastName}`)} · ${shekel(o.total)} · ${dt(o.createdAt)}</div><div class="adm-orderhead-tools">${contact}${tools}</div></div>` + expressBox + phoneBox + stockAlert + tabs('ord', [
-    ['details', 'פרטים', `<div class="row"><div class="col-lg-6">${left}${invoice}</div><div class="col-lg-6">${label}${right}${custNotes}</div></div>`],
+    ['details', 'פרטים', `<div class="row"><div class="col-lg-6">${left}${invoice}</div><div class="col-lg-6">${trackCard(o, pickupIds(ships))}${label}${right}${custNotes}</div></div>`],
     ['items', `מוצרים <span class="badge text-bg-light ms-1">${o.items.length}</span>`, lines],
     ['memos', 'הערות הזמנה', memos], ['info', 'מידע', track], ['credits', 'זיכויים', credits], ['files', 'קבצים', files],
   ]);
@@ -153,7 +158,8 @@ export async function orderSavePayment(id: number, f: FormData) {
   return { status: 'success', message: 'ההזמנה עודכנה' + (mailed ? ' · נשלח מייל ללקוח' : ''), reload: true };
 }
 export async function orderSaveCustomer(id: number, f: FormData) {
-  const data: any = {}; for (const k of ['firstName', 'lastName', 'email', 'phone', 'address', 'houseNumber', 'apartment', 'floor', 'city', 'zip', 'country', 'trackingCode']) data[k] = str(f.get(k));
+  const data: any = {}; for (const k of ['firstName', 'lastName', 'email', 'phone', 'address', 'houseNumber', 'apartment', 'floor', 'city', 'zip', 'country']) data[k] = str(f.get(k));
+  if (f.has('trackingCode')) data.trackingCode = str(f.get('trackingCode')); // the link has its own card now (tracking.ts)
   const before = await db.order.findUnique({ where: { id }, select: { trackingCode: true } });
   await db.order.update({ where: { id }, data });
   const mailed = data.trackingCode && data.trackingCode !== (before?.trackingCode || '') ? await mailTracking(id) : false;

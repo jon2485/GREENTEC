@@ -437,6 +437,45 @@ document.addEventListener('click', function (e) {
 }, true);
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var b = document.getElementById('custModal'); if (b) b.remove(); } });
 
+/* orders list: "קישור מעקב" → paste the courier's link, the customer gets it by mail (owner 2026-12-24) */
+(function () {
+  function q(s, r) { return (r || document).querySelector(s); }
+  function link(v) { var m = String(v || '').match(/https?:\/\/[^\s<>"'`]+/i); return m ? m[0].replace(/[.,;:!?)\]}\u0590-\u05ff]+$/, '') : ''; }
+  function refresh() { // the list in place, without a jump
+    fetch(location.href.split('#')[0], { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (h) {
+      var now = document.querySelectorAll('.adm-content [data-live]'), doc = h && new DOMParser().parseFromString(h, 'text/html'), f = doc ? doc.querySelectorAll('.adm-content [data-live]') : [];
+      if (!now.length || f.length !== now.length) { location.reload(); return; }
+      var on = [].map.call(document.querySelectorAll('input[name="sel"]:checked'), function (c) { return c.value; });
+      now.forEach(function (el, i) { el.innerHTML = f[i].innerHTML; });
+      document.querySelectorAll('input[name="sel"]').forEach(function (c) { if (on.indexOf(c.value) > -1) c.checked = true; });
+    }).catch(function () { location.reload(); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-track]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var old = document.getElementById('custModal'); if (old) old.remove();
+    var cur = b.getAttribute('data-track-link') || '', mail = b.getAttribute('data-track-mail') || '';
+    var box = document.createElement('div'); box.id = 'custModal'; box.className = 'cust-modal';
+    box.innerHTML = '<div class="cust-dlg trk-dlg" role="dialog" aria-modal="true" aria-labelledby="trkT"><button type="button" class="cust-x" data-cust-close aria-label="סגירה">×</button><form><h5 class="cust-title" id="trkT"></h5><label class="form-label" for="trkPop">קישור מעקב</label><textarea class="form-control" id="trkPop" name="trackingCode" rows="3" dir="ltr" placeholder="https://" autocomplete="off"></textarea><div class="form-text">מדביקים את הקישור של חברת המשלוחים, או את כל ההודעה שקיבלתם ממנה.</div><p class="trk-to"></p><div class="trk-err" role="alert"></div><div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary" data-ico="1"></button><a class="btn btn-light" data-ico="1" target="_blank" rel="noopener noreferrer" hidden>פתיחת הקישור לבדיקה</a></div></form></div>';
+    q('.cust-title', box).textContent = 'הזמנה #' + b.getAttribute('data-track-num') + (b.getAttribute('data-track-name') ? ' · ' + b.getAttribute('data-track-name') : '');
+    var to = q('.trk-to', box); to.textContent = mail ? 'המייל יישלח אל ' : 'אין כתובת מייל בהזמנה. הקישור יופיע רק באזור האישי של הלקוח.'; if (mail) { var m = document.createElement('bdi'); m.textContent = mail; to.appendChild(m); }
+    var ta = q('textarea', box), go = q('button.btn', box), test = q('a.btn', box); ta.value = cur;
+    go.textContent = cur ? 'שמירה ושליחה שוב ללקוח' : 'שמירה ושליחה ללקוח';
+    function sync() { var l = link(ta.value); test.hidden = !l; if (l) test.href = l; else test.removeAttribute('href'); q('.trk-err', box).textContent = ''; }
+    sync(); ta.addEventListener('input', sync);
+    ta.addEventListener('keydown', function (k) { if (k.key === 'Enter') { k.preventDefault(); q('form', box).requestSubmit(); } });
+    q('form', box).addEventListener('submit', function (s) {
+      s.preventDefault(); s.stopPropagation(); if (go.disabled) return; go.disabled = true;
+      fetch('/admin/adminAjax/orders/send_tracking/' + b.getAttribute('data-track'), { method: 'POST', body: new FormData(q('form', box)), credentials: 'same-origin' })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (d.status !== 'success') { q('.trk-err', box).textContent = d.message || 'שגיאה'; ta.focus(); return; }
+          box.remove(); window.__admToast(d.message, d.mailed !== false); refresh();
+        }).catch(function () { q('.trk-err', box).textContent = 'שגיאת תקשורת. בדקו ברשימה אם הקישור נשמר לפני ניסיון נוסף'; }).then(function () { go.disabled = false; });
+    });
+    document.body.appendChild(box); ta.focus(); ta.select();
+  }, true);
+})();
+
 /* orders list: hover a row → the products in that order (owner 2026-12-20) */
 (function () {
   var pop = null, cur = null;
