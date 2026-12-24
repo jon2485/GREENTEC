@@ -394,3 +394,8 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 - The mail itself (owner approved the design 2026-12-24): `lib/trackingMail.ts` – logo (`/t/assets/images/mail-logo.png`, rendered from `components/logo-h.svg`), progress
   bar, number + button, "איך החבילה מגיעה אליך" (`shipTerms()`: kind and days from the method's NAME in the admin, the rest = the checkout's terms), address, courier phone
   for express, products in the parcel (never download-only lines). Write day ranges as "5 עד 10": "5–10" reads backwards in Hebrew.
+
+## 31. Buy buttons above the text (2026-12-24, owner)
+
+- Product page order (`productPage` in `lib/pages.ts`): name, artist, price, choices (size / colour), buy buttons, shipping line, then the whole description, then מק"ט / share.
+  A long text or track list no longer pushes the buttons down. The text stays complete on the same page (SEO unchanged). Test: `tests/e2e/buy-order.spec.ts`.

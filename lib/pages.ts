@@ -91,7 +91,7 @@ export function productPage(o: { p: any; crumbs: Crumb[]; kicker: string; catNam
   const own = isAttr ? String(p.content || '').replace(/<table[^>]*shop_attributes[\s\S]*?<\/table>/gi, '') : '';
   const desc = cleanDesc(isAttr ? (plain(own).trim() ? own : p.shortContent) : (p.content || p.shortContent));
   const extra = isAttr ? attrRows(p.content) : [];
-  const full = plain(desc); // owner 2026-12-17: the whole description at the top, no "read more" (the separate תיאור tab is gone)
+  const full = plain(desc); // owner 2026-12-17: the whole description here, no "read more" (the separate תיאור tab is gone); 2026-12-24: below the buy buttons, not above them
   const vars = variantsHtml(p);
   const soldOut = p.quantity === 0 && !opts.some((x) => x.key === 'digital');
   return `<section class="shop-page pp"><div class="shop-hero"><div class="container"><span class="shop-kicker">${esc(o.kicker)}</span><p class="shop-title">${esc(o.catName)}</p>${crumbsHtml(o.crumbs)}</div></div>
@@ -101,11 +101,12 @@ ${sampleUrl(p.sampleFile) ? samplePlayer(sampleUrl(p.sampleFile), p.name) : ''}<
 <div class="pp-info"><h1 class="pp-title">${esc(p.name)}</h1>
 ${o.suppliers.length ? `<div class="pp-by">${o.suppliers.map((s) => `<a href="${s.url}">${esc(s.name)} <span>(${s.count} מוצרים)</span></a>`).join('')}</div>` : ''}
 <p class="pp-price">${(() => { const base = opts.filter((x) => x.key !== 'link'); const op = base.length ? oldPrice(p, Math.min(...base.map((x) => x.price))) : null; return `<del id="ppOld" data-old="${p.newPrice != null && p.price != null ? Number(p.price) : ''}"${op ? '' : ' hidden'}>${op ? money(op) : ''}</del> `; })()}<span id="ppPrice">${opts.length > 1 ? (() => { const v = opts.map((x) => x.price); const lo = Math.min(...v), hi = Math.max(...v); return lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`; })() : opts[0] ? money(opts[0].price) : ''}</span> <small id="ppPriceNote">${esc(opts.length === 1 && opts[0].key !== 'physical' ? opts[0].label : '')}</small></p>
-${desc && full ? `<div class="pp-desc pp-descfull gt-content">${desc}</div>` : ''}${optsHtml}${vars}
+${optsHtml}${vars}
 ${soldOut ? '<p class="gt-flash err">המוצר אזל מהמלאי</p>' : !opts.length ? '<p class="gt-flash err">המוצר אינו זמין לרכישה כרגע</p>' : opts.length > 1
   ? `<div class="pp-buy pp-buy-multi"><div class="pp-btns">${opts.map((x) => `<button type="button" class="qv-add pp-addbtn" data-id="${p.id}" data-mode="${x.key}" data-label="${esc(x.label)}">${I.ppAdd}<span>${esc(buyText(x))}</span></button>`).join('')}</div><button type="button" class="pp-wish" id="ppWish" data-wish="${p.id}" aria-label="הוספה לרשימת המשאלות">${I.ppWish}</button></div>`
   : `<div class="pp-buy">${!opts[0] || opts[0].key === 'physical' ? `<div class="qv-qty" id="ppQtyBox"><button type="button" aria-label="פחות" data-pq="-1">−</button><input id="ppQty" type="number" min="1" value="1" aria-label="כמות"><button type="button" aria-label="יותר" data-pq="1">+</button></div>` : ''}<button type="button" class="qv-add pp-addbtn" id="ppAdd" data-id="${p.id}" data-mode="${opts[0]?.key || 'physical'}" data-label="${esc(opts[0]?.label || 'הוספה לסל')}">${I.ppAdd}<span>${esc(buyText(opts[0]))}</span></button><button type="button" class="pp-wish" id="ppWish" data-wish="${p.id}" aria-label="הוספה לרשימת המשאלות">${I.ppWish}</button></div>`}
 <p class="pp-ship">${I.ship}<span>משלוח חינם מעל ₪150 בישראל, בדואר רשום</span></p>
+${desc && full ? `<div class="pp-desc pp-descfull gt-content">${desc}</div>` : ''}
 <ul class="pp-meta"><li><span>מק״ט:</span> ${esc(p.sku || p.id)}</li>${o.catName ? `<li><span>קטגוריה:</span> <a href="${enc(o.catUrl)}">${esc(o.catName)}</a></li>` : ''}${p.releaseYear ? `<li><span>שנת הוצאה:</span> ${p.releaseYear}</li>` : ''}</ul>
 <div class="qv-share pp-share"><span class="qv-label">שיתוף:</span><a href="https://wa.me/?text=${share}" target="_blank" rel="noopener" aria-label="שיתוף בוואטסאפ">${I.wa}</a><a href="https://www.facebook.com/sharer/sharer.php?u=${share}" target="_blank" rel="noopener" aria-label="שיתוף בפייסבוק">${I.fb}</a><a href="mailto:?subject=${encodeURIComponent(p.name)}&body=${share}" aria-label="שליחה במייל">${I.mail}</a></div>
 </div></div>
