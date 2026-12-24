@@ -43,7 +43,7 @@ export default async function Header({ active = '/' }: { active?: string }) {
           </nav>
           {msgs.length ? <div className="gt-ann" role="region" aria-label="הודעות" aria-live="polite" dangerouslySetInnerHTML={{ __html: ann }} /> : null}
           <div className="gs-topbar-promo" dir="ltr" role="group" aria-label="GreenShow — יש למה לצפות">
-            <img className="gs-topbar-art" src="/t/assets/greenshow/greenshow_topbar_compact.png" alt="GreenShow — יש למה לצפות. הצצה ראשונה" width={1700} height={183} decoding="async" />
+            <img className="gs-topbar-art" src="/t/assets/greenshow/greenshow_topbar_1300.webp" srcSet="/t/assets/greenshow/greenshow_topbar_900.webp 900w, /t/assets/greenshow/greenshow_topbar_1300.webp 1300w" sizes="(min-width: 1200px) 450px, (min-width: 660px) 640px, 100vw" alt="GreenShow — יש למה לצפות. הצצה ראשונה" width={1700} height={183} decoding="async" />
             <span className="gs-topbar-green-light" aria-hidden="true"></span>
             <a className="gs-topbar-cta" href="#greenshow" aria-label="הצצה ראשונה ל-GreenShow" title="הצצה ראשונה ל-GreenShow"></a>
           </div>

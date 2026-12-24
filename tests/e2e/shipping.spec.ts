@@ -28,7 +28,7 @@ test.describe('משלוחים כמו באתר הישן', () => {
     expect(r.ok()).toBeTruthy();
     await open(page, watch, '/checkout');
     await expect(page.locator('select[name="country"]')).toHaveValue('IL');
-    const labels = await page.locator('input[name="shipping"] + label').allInnerTexts();
+    const labels = await page.locator('label.gt-ship-row').allInnerTexts();
     const il = methods.filter((m) => offeredIn(m, 'IL'));
     expect(labels.length).toBe(il.length);
     for (const t of labels) expect(t).not.toMatch(/<\/?p>|<strong>/);

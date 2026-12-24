@@ -117,7 +117,9 @@ export default async function Page({ params, searchParams }: P) {
     const html = shopPage({ kicker: chain[0]?.id === c.id ? 'חנות גרינטק' : chain[0]?.name || '', title: c.header || c.name, crumbs: chain.map((x, i) => ({ name: x.name, url: i < chain.length - 1 ? catPath(x) : undefined })), cats: sibs, best, listing, intro: listing.page === 1 ? demoteH1(c.content) : '', baseUrl: r.path, query: sp });
     const L = listingSeo(r.path, sp, listing.pages);
     const seo = ldScript(breadcrumbs(chain.map((x) => ({ name: x.name, url: catPath(x) }))), itemList(c.header || c.name, L.canonical, [...listing.bundles, ...listing.items], (L.page - 1) * listing.per));
-    return (<>{L.prev ? <link rel="prev" href={L.prev} /> : null}{L.next ? <link rel="next" href={L.next} /> : null}<div dangerouslySetInnerHTML={{ __html: seo + html }} /></>);
+    // the dark picture behind the title is the largest thing on the first screen: it starts with the page, not after the CSS
+    const heroBg = (<><link rel="preload" as="image" type="image/webp" href="/t/assets/images/hero-bg-m.webp" media="(width < 768px)" fetchPriority="high" /><link rel="preload" as="image" type="image/webp" href="/t/assets/images/hero-bg.webp?v=2" media="(width >= 768px)" fetchPriority="high" /></>);
+    return (<>{heroBg}{L.prev ? <link rel="prev" href={L.prev} /> : null}{L.next ? <link rel="next" href={L.next} /> : null}<div dangerouslySetInnerHTML={{ __html: seo + html }} /></>);
   }
 
   if (r.kind === 'product') {

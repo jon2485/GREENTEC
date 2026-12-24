@@ -50,9 +50,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="he" dir="rtl" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: FLIGHT_GATE + HYDRATION_GATE }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@100..900&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Varela+Round&display=swap" rel="stylesheet" />
+        {/* fonts come from our own server (@font-face in style.css); the three that the top of every page needs start with the page */}
+        <link rel="preload" href="/t/assets/fonts/TelAviv-BrutalistBold.woff2?v=2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/t/assets/fonts/TelAviv-BrutalistRegular.woff2?v=2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/t/assets/fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="stylesheet" href="/t/vendor/flickity.min.css" />
         <link rel="stylesheet" href="/t/vendor/flickity-fade.css" />
         <link rel="stylesheet" href="/t/vendor/bootstrap.rtl.min.css" />

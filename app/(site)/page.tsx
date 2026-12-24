@@ -102,9 +102,13 @@ export default async function Home() {
   { let n = 0; html = html.replace(/<h1(\s[^>]*)?>([\s\S]*?)<\/h1>/g, (m, a, t) => (n++ === 0 ? m : `<h2${a || ''}>${t}</h2>`)); }
   html = html.replace(/<img([^>]*?)\salt=""/g, '<img$1 alt="" role="presentation"').replace(/<img((?:(?!alt=)[^>])*)>/g, (m, a) => `<img${a} alt="">`);
   html = html.replace(/(<img[^>]*src="[^"]*n-img-1[^"]*"[^>]*?)alt=""/, '$1alt="אוספי USB מוזיקה"').replace(/(<img[^>]*src="[^"]*n-img-2[^"]*"[^>]*?)alt=""/, '$1alt="אוספי USB לילדים"').replace(/(<img[^>]*src="[^"]*n-img-3[^"]*"[^>]*?)alt=""/, '$1alt="אוספי USB וידאו לצפייה"');
+  // far below the first screen: loaded when the visitor gets near them
+  html = html.replace(/<img (src="[^"]*\/n-img-\d\.webp")/g, '<img loading="lazy" $1');
   html = ldScript(organization(), website()) + html;
   return (
     <>
+      {/* on a phone the banner in the top bar is the largest picture of the first screen: first in line (same files / sizes as components/Header.tsx) */}
+      <link rel="preload" as="image" type="image/webp" imageSrcSet="/t/assets/greenshow/greenshow_topbar_900.webp 900w, /t/assets/greenshow/greenshow_topbar_1300.webp 1300w" imageSizes="(min-width: 1200px) 450px, (min-width: 660px) 640px, 100vw" fetchPriority="high" />
       <div dangerouslySetInnerHTML={{ __html: html }} />
       {T.homeScripts.map((s, i) => <script key={i} dangerouslySetInnerHTML={{ __html: s.replace('const sc=Math.max(W/IW,H/IH)', "const sc=(getComputedStyle(img).objectFit==='contain'?Math.min:Math.max)(W/IW,H/IH)").replace('oy=(H-rh)*0.5', "oy=(H-rh)*((parseFloat(getComputedStyle(img).objectPosition.split(' ')[1]) || 50) / 100)") }} />)}
     </>

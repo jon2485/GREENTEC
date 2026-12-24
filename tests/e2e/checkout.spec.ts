@@ -3,7 +3,7 @@ import { test, expect, db, priceOptions, open, clean, newCustomer, productUrl } 
 async function fillCheckout(page: import('@playwright/test').Page) {
   const set = async (n: string, v: string) => { const el = page.locator(`form[action="/api/checkout"] [name="${n}"]`); if (await el.count()) { if (!(await el.inputValue())) await el.fill(v); } };
   await set('firstName', 'בדיקה'); await set('lastName', 'אוטומטית'); await set('email', 'e2e@test.local'); await set('phone', '0500000000');
-  await set('address', 'רחוב הבדיקה 1'); await set('city', 'ירושלים'); await set('zip', '9100000');
+  await set('address', 'רחוב הבדיקה'); await set('houseNumber', '1'); await set('city', 'ירושלים'); await set('zip', '9100000');
 }
 async function payTest(page: import('@playwright/test').Page) {
   await Promise.all([page.waitForURL(/\/pay\/\d+/), page.locator('form[action="/api/checkout"] button[type="submit"]').click()]);

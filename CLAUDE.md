@@ -399,3 +399,16 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
 
 - Product page order (`productPage` in `lib/pages.ts`): name, artist, price, choices (size / colour), buy buttons, shipping line, then the whole description, then מק"ט / share.
   A long text or track list no longer pushes the buttons down. The text stays complete on the same page (SEO unchanged). Test: `tests/e2e/buy-order.spec.ts`.
+
+## 28. Page speed (2026-12-24, owner approved)
+
+- Measured with PageSpeed Insights (phone, slow 4G): the server was never the problem (~0.17 s); the weight of the first visit was.
+- Fonts are served from our own server: `@font-face` at the top of `style.css`, files in `public/t/assets/fonts` (byte-identical to Google
+  Fonts, SIL OFL). Do not add fonts.googleapis.com back to the storefront. The three TelAviv `.woff2` files were unreadable (Type 1 data), so
+  browsers fetched every headline font twice; they are now real woff2, made from the `.woff`.
+- Changed static files under `/t/assets/fonts|images|greenshow` are cached for 30 days: a changed file needs a new name or `?v=`.
+- GreenShow banner = `greenshow_topbar_900/1300.webp` (`components/Header.tsx`; the homepage preloads it – keep both lists the same). The film and
+  its poster are fetched only when someone opens it. Phones (<768px) get `white-bg-m.webp` (the middle strip of the same texture, same place)
+  and `hero-bg-m.webp`. Category pages preload the picture behind the title.
+- Still open, each needs its own check: Google tags (580 KB; `UA-130188320-1` is the closed Universal Analytics, but GA4 may be connected
+  through it), the page HTML sent twice (React data copy of `dangerouslySetInnerHTML`), Cloudflare Rocket Loader.
