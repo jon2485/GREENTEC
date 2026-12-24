@@ -550,3 +550,36 @@ a.btn.adm-call, a.btn.adm-call:hover, a.btn.adm-call i { color: #fff !important;
 }
 /* a link drawn as a full-colour button: white text like the real buttons (the general link colour won before) */
 body.adm a.btn-primary, body.adm a.btn-success, body.adm a.btn-danger { color: #fff; }
+
+/* "הוספת מלאי" – button, what is left, popup (owner 2026-12-24) */
+.stk-btn { white-space: nowrap; font-weight: 700; }
+.stk-btn.is-out { background: #fdecea; border-color: #c0392b; color: #96281b; }
+.stk-btn.is-low { background: #fff3d6; border-color: #e0a100; color: #5c4300; }
+.stk-left { display: inline-block; padding: 2px 9px; border-radius: 4px; background: #eef1f5; color: #1f2a3c; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.stk-left.is-out { background: #c0392b; color: #fff; }
+.stk-left.is-low { background: #ffe5a8; color: #5c4300; }
+.stk-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; }
+.alert li:has(.stk-line) + li { margin-top: 12px; }
+.stk-inline { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.cust-ord li.has-stk { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; }
+.cust-ord li.has-stk + li.has-stk { border-top: 1px solid #dfe9e6; }
+.stk-modal { z-index: 3100; }
+.stk-dlg { max-width: 520px; }
+.stk-row { padding: 12px 0; border-top: 1px solid #e6e9ed; }
+.stk-row:first-child { border-top: 0; padding-top: 0; }
+.stk-name { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-weight: 700; }
+.stk-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stk-add .btn { min-width: 48px; min-height: 40px; font-weight: 700; direction: ltr; }
+.stk-add .form-control { width: 84px; min-height: 40px; text-align: center; font-weight: 700; }
+.stk-will { color: #17806c; font-weight: 700; white-space: nowrap; }
+.stk-err { color: #b3261e; font-weight: 700; margin-top: 6px; }
+.stk-err:empty { display: none; }
+.stk-go { min-height: 44px; margin-top: 10px; padding-inline: 22px; }
+.ord-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 991.98px) {
+  .ord-row:has(.ord-btns) { flex-wrap: wrap; }
+  .ord-row:has(.ord-btns) .ord-main { flex-basis: calc(100% - 40px); }
+  .ord-btns { margin-inline-start: 30px; }
+  .ord-btns .trk-btn { margin-inline-start: 0; }
+  .ord-btns .btn, .stk-line .stk-btn, .stk-table .stk-btn, .stk-inline .stk-btn, .stk-add .btn, .stk-add .form-control { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}

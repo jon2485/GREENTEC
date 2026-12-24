@@ -4,6 +4,7 @@ import { orderPerson, userPerson } from './personSearch';
 import { db } from '@/lib/db';
 import { A, AJ, esc, card, table, btn, actBtn, form, fText, fArea, fBool, fSelect, fImage, badge, dt, shekel, tabs as tabsHtml, type Opt } from './ui';
 import { catOpts } from './products';
+import { soldCard } from './stock';
 import { vendorSeen, vendorUnseen } from '@/lib/vendors';
 import { parseGaEvents, serializeGaEvents, GA_TYPES, type GaEvent } from '@/lib/gaEvents';
 import { HOME_DEFAULTS, type HomeDesign, TOPBAR_DEFAULT } from '@/lib/homeDesign';
@@ -237,7 +238,7 @@ export async function dashboard(user?: { id: number }, sp: Record<string, string
   const todayRev = Number(paidToday._sum.total || 0);
   return `<div class="row g-3 mb-4">${tile(ordToday.toLocaleString('he-IL'), 'הזמנות היום', A('orders', 'manage', { from: dayKey(new Date()) }), 'basket-loaded', avgOrders ? (ordToday / avgOrders) * 50 : 0, 'lime')}${tile(shekel(todayRev) || '₪0', `הכנסות היום · ${paidToday._count} שולמו`, A('orders', 'manage', { ps: 'completed', from: dayKey(new Date()) }), 'wallet', avgRev ? (todayRev / avgRev) * 50 : 0, 'blue')}${tile(pending.toLocaleString('he-IL'), 'ממתינות לתשלום (30 יום)', A('orders', 'manage', { ps: 'pending' }), 'clock', pending30 ? (pending / pending30) * 100 : 0, 'yellow')}${tile(dlToday.toLocaleString('he-IL'), 'הורדות היום', A('ProductsDigitalDownloads', 'pdd_statistics'), 'cloud-download', avgDl ? (dlToday / avgDl) * 50 : 0, 'purple')}</div>
 <div class="row g-3 mb-4">${tile(shekel(paid30._sum.total || 0), 'מחזור ששולם ב־30 יום', A('orders', 'statistics'), 'graph', 100, 'lime')}${tile(orders30.toLocaleString('he-IL'), 'הזמנות ב־30 יום', A('orders', 'manage'), 'list', 100, 'blue')}${tile(outStock.toLocaleString('he-IL'), 'אזלו מהמלאי', A('products', 'inventory'), 'exclamation', tracked ? (outStock / tracked) * 100 : 0, 'red')}${tile(products.toLocaleString('he-IL'), `מוצרים מפורסמים · ${users.toLocaleString('he-IL')} משתמשים`, A('products', 'manage'), 'bag', 100, 'teal')}</div>` +
-    (await vendorActivityCard()) +
+    (await soldCard()) + (await vendorActivityCard()) +
     card('', tabsHtml('dash', [['revenue', 'הכנסות בחודש האחרון', chart], ['finished', 'הזמנות אחרונות שהסתיימו', finishedT], ['recent', 'נצפו לאחרונה', recentT]])) +
     card('לוח שנה', calendar) +
     card('קבצים דיגיטליים', `<p class="mb-1">מוצרים עם קובץ דיגיטלי: <b>${digital.toLocaleString('he-IL')}</b></p><p class="mb-0">מוצרים עם מחיר הורדה בלי קובץ: <b>${missing.toLocaleString('he-IL')}</b> ${btn(A('products', 'manage', { digital: '0' }), 'הצגה', 'btn-light')}</p>`);

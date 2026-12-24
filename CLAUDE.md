@@ -414,3 +414,13 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   and `hero-bg-m.webp`. Category pages preload the picture behind the title.
 - Still open, each needs its own check: Google tags (580 KB; `UA-130188320-1` is the closed Universal Analytics, but GA4 may be connected
   through it), the page HTML sent twice (React data copy of `dangerouslySetInnerHTML`), Cloudflare Rocket Loader.
+
+## 32. Adding stock in one tap (2026-12-24, owner: "when a purchase takes stock down, a quick button to add stock, without going into every product")
+
+- `lib/admin/stock.ts` + `[data-stock]` in admin.js: the button "הוספת מלאי" opens a popup (+1 / +5 / +10 or a typed number, a minus takes back a mistake) and the
+  numbers on the page change in place. Where: orders list (the lowest stock of the order's products), customer popup and order (per product), dashboard card
+  "מלאי שירד בקניות" (30 days, lowest first), מלאי → "נמכרו ב־30 יום". Saves to `products/add_stock` (pid[] + add[]), added in the database itself.
+- Every screen says what is left of EACH product: filling one never makes the others look filled (owner's order 44675). `OrderItem.stockOut` is only the history of
+  the purchase; the tag "המלאי אזל" in the orders list stays until every product of the order is back.
+- Not shown for: downloads, unlimited products (`quantity` null), and products with sizes / colours – their stock is per combination (מלאי וריאציות).
+  Note: a purchase does not take stock off a combination (only `Product.quantity` goes down).

@@ -1,4 +1,5 @@
 // Products, categories, sets, inventory – admin screens (A08–A19).
+import { soldTable } from './stock';
 import { sampleUrl } from '@/lib/mediaProxy';
 import { parseVariants, comboKey, type Variants, type VGroup, type VProp } from '@/lib/variants';
 import { db } from '@/lib/db';
@@ -317,12 +318,14 @@ export async function setRelsSave(id: number, f: FormData) {
 export async function inventory(sp: Record<string, string>) {
   // Default view = the legacy screen: products with quantity 0 (out of stock) by ID; columns ID, name, price, quantity (price and quantity editable in the table).
   // Improvement kept on top: optional views for in-stock products (quantity > 0) and a count of unlimited ones (no quantity).
-  const f = sp.f === 'in' ? 'in' : 'out';
+  const f = sp.f === 'in' ? 'in' : sp.f === 'sold' ? 'sold' : 'out';
   const base: any = { status: { gte: 0 } };
   const [nOut, nIn, nUnl] = await Promise.all([db.product.count({ where: { ...base, quantity: 0 } }), db.product.count({ where: { ...base, quantity: { gt: 0 } } }), db.product.count({ where: { ...base, quantity: null } })]);
-  const rows = await db.product.findMany({ where: { ...base, quantity: f === 'in' ? { gt: 0 } : 0 }, orderBy: { id: 'asc' }, take: 3000 });
+  const sold = await soldTable(); // "נמכרו ב־30 יום" (owner 2026-12-24): what purchases took off the stock, with "הוספת מלאי"
+  const rows = f === 'sold' ? [] : await db.product.findMany({ where: { ...base, quantity: f === 'in' ? { gt: 0 } : 0 }, orderBy: { id: 'asc' }, take: 3000 });
   const ed = (p: any, field: string, v: any, w: number) => `<input type="number" step="any" class="form-control form-control-sm adm-inline" style="width:${w}px" value="${v ?? ''}" data-inline="${AJ('products', 'inline', p.id)}" data-field="${field}">`;
-  const chips = `<div class="d-flex flex-wrap gap-2 mb-3"><a class="btn btn-sm ${f === 'out' ? 'btn-danger' : 'btn-light'}" href="${A('products', 'inventory')}">אזל מהמלאי (${nOut})</a><a class="btn btn-sm ${f === 'in' ? 'btn-success' : 'btn-light'}" href="${A('products', 'inventory', { f: 'in' })}">במלאי עם כמות (${nIn})</a><span class="btn btn-sm btn-light disabled">ללא הגבלה, בלי כמות: ${nUnl}</span></div>`;
+  const chips = `<div class="d-flex flex-wrap gap-2 mb-3"><a class="btn btn-sm ${f === 'out' ? 'btn-danger' : 'btn-light'}" href="${A('products', 'inventory')}">אזל מהמלאי (${nOut})</a><a class="btn btn-sm ${f === 'in' ? 'btn-success' : 'btn-light'}" href="${A('products', 'inventory', { f: 'in' })}">במלאי עם כמות (${nIn})</a><a class="btn btn-sm ${f === 'sold' ? 'btn-primary' : 'btn-light'}" href="${A('products', 'inventory', { f: 'sold' })}">נמכרו ב־30 יום (${sold.n})</a><span class="btn btn-sm btn-light disabled">ללא הגבלה, בלי כמות: ${nUnl}</span></div>`;
+  if (f === 'sold') return card('מלאי', chips + sold.html);
   return card('מלאי', chips + table(['ID', 'שם המוצר', 'מחיר', 'כמות'], rows.map((p) => [String(p.id), `<a href="${A('products', 'edit', { id: p.id })}">${esc(p.name)}</a>`, ed(p, 'price', p.price != null ? Number(p.price) : '', 100), ed(p, 'quantity', p.quantity, 80)])));
 }
 // "מלאי וריאציות" as in the legacy screen: every variation (size / colour …) of a product with its stock, out-of-stock first.

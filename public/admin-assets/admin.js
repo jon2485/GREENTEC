@@ -569,3 +569,57 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { va
     if (i < 0) inp.focus(); else if (l[i]) l[i].focus();
   });
 })();
+
+/* "הוספת מלאי" (owner 2026-12-24): one button for the orders list, the order, the customer popup, the dashboard and the מלאי screen.
+   A popup with every product of the button: what is left, +1 / +5 / +10 or a typed number. The page is updated in place (lib/admin/stock.ts). */
+(function () {
+  function q(s, r) { return (r || document).querySelector(s); }
+  function all(s, r) { return [].slice.call((r || document).querySelectorAll(s)); }
+  function txt(n) { return n === 0 ? 'אזל' : n === 1 ? 'נשאר 1' : 'נשארו ' + n.toLocaleString('he-IL'); }
+  function mark(el, n) { el.classList.toggle('is-out', n === 0); el.classList.toggle('is-low', n > 0 && n <= 2); }
+  function apply(left) { // the new numbers, everywhere on the page
+    Object.keys(left).forEach(function (id) { all('[data-stk-left="' + id + '"]').forEach(function (el) { el.textContent = txt(left[id]); mark(el, left[id]); }); });
+    all('[data-stock]').forEach(function (b) {
+      var ps = JSON.parse(b.getAttribute('data-stock')), hit = false;
+      ps.forEach(function (p) { if (left[p.id] !== undefined) { p.q = left[p.id]; hit = true; } }); if (!hit) return;
+      b.setAttribute('data-stock', JSON.stringify(ps));
+      if (b.hasAttribute('data-stk-min')) { var low = Math.min.apply(null, ps.map(function (p) { return p.q; })); q('.stk-n', b).textContent = txt(low); mark(b, low); }
+    });
+    all('[data-stk-out]').forEach(function (el) { // "המלאי אזל" on an order goes away only when every product of it is back
+      var ids = el.getAttribute('data-stk-out').split(',').filter(function (id) { return !(left[id] > 0); });
+      if (ids.length) el.setAttribute('data-stk-out', ids.join(',')); else el.remove();
+    });
+  }
+  function close() { var b = document.getElementById('stkModal'); if (b) b.remove(); }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.getElementById('stkModal')) { e.stopImmediatePropagation(); close(); } }, true);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-stock]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); close();
+    var ps = JSON.parse(b.getAttribute('data-stock')).sort(function (x, y) { return x.q - y.q; });
+    var box = document.createElement('div'); box.id = 'stkModal'; box.className = 'cust-modal stk-modal';
+    box.innerHTML = '<div class="cust-dlg stk-dlg" role="dialog" aria-modal="true" aria-labelledby="stkT"><button type="button" class="cust-x" aria-label="סגירה">×</button><form novalidate><h5 class="cust-title" id="stkT">הוספת מלאי</h5><div class="stk-rows"></div><div class="stk-err" role="alert"></div><button class="btn btn-primary stk-go" data-ico="1">הוספה למלאי</button></form></div>';
+    var rows = q('.stk-rows', box);
+    ps.forEach(function (p, k) {
+      var r = document.createElement('div'); r.className = 'stk-row';
+      r.innerHTML = '<div class="stk-name"><label></label><span class="stk-left"></span></div><div class="stk-add"><button type="button" class="btn btn-light" data-n="1">+1</button><button type="button" class="btn btn-light" data-n="5">+5</button><button type="button" class="btn btn-light" data-n="10">+10</button><input type="hidden" name="pid"><input class="form-control" type="text" name="add" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="כמות"><span class="stk-will" aria-live="polite"></span></div>';
+      var inp = q('input[name=add]', r), will = q('.stk-will', r), left = q('.stk-left', r);
+      q('label', r).textContent = p.n; q('label', r).htmlFor = inp.id = 'stkAdd' + k; q('input[name=pid]', r).value = p.id; left.textContent = txt(p.q); mark(left, p.q);
+      function sync() { var n = parseInt(inp.value, 10); will.textContent = n ? 'יהיו ' + Math.max(0, p.q + n).toLocaleString('he-IL') : ''; q('.stk-err', box).textContent = ''; }
+      inp.addEventListener('input', sync);
+      all('[data-n]', r).forEach(function (x) { x.addEventListener('click', function () { inp.value = (parseInt(inp.value, 10) || 0) + +x.getAttribute('data-n'); sync(); }); });
+      rows.appendChild(r);
+    });
+    var go = q('.stk-go', box), down = null; // a drag that started in a field and ended outside does not close the popup
+    box.addEventListener('mousedown', function (x) { down = x.target; });
+    box.addEventListener('click', function (x) { if ((x.target === box && down === box) || x.target.closest('.cust-x')) { x.stopPropagation(); close(); } });
+    q('form', box).addEventListener('submit', function (s) {
+      s.preventDefault(); s.stopPropagation(); if (go.disabled) return; go.disabled = true; var er = q('.stk-err', box);
+      fetch('/admin/adminAjax/products/add_stock', { method: 'POST', body: new FormData(s.target), credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.status !== 'success') { er.textContent = d.message || 'שגיאה'; return; }
+        apply(d.left || {}); close(); window.__admToast(d.message, true);
+      }).catch(function () { er.textContent = 'שגיאת תקשורת. רעננו את הדף ובדקו את המלאי לפני ניסיון נוסף'; }).then(function () { go.disabled = false; });
+    });
+    document.body.appendChild(box);
+    if (window.matchMedia('(hover: hover)').matches) q('input[name=add]', box).focus(); // on a phone the keyboard would hide the buttons
+  }, true);
+})();
