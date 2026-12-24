@@ -5,7 +5,9 @@ test.describe('משלוחים כמו באתר הישן', () => {
   test('חוקי מחיר: מחיר קבוע, חינם מעל, לפי משקל, ארצות', () => {
     const reg = { price: 20, freeFrom: 150, weights: '[{"from":0,"upTo":0.05,"price":12},{"from":0.5,"upTo":2,"price":20}]', countries: 'IL' };
     expect(methodPrice(reg, 60, 0.1).price).toBe(20); // fixed price wins over the weight tiers (as the legacy orders show)
-    expect(methodPrice(reg, 150, 0.1).price).toBe(0);
+    expect(methodPrice(reg, 150, 0.1).price).toBe(20); // "מעל 150": exactly 150 pays (owner 2026-12-24)
+    expect(methodPrice(reg, 150.1, 0.1).price).toBe(0); expect(methodPrice(reg, 151, 0.1).price).toBe(0);
+    expect(methodPrice(reg, 0.1 + 0.2 + 149.7, 0.1).price).toBe(20); // sums of agorot are not exact in floating point
     const world = { price: 0, freeFrom: null, weights: '[{"from":0,"upTo":0.1,"price":60},{"from":0.1,"upTo":0.5,"price":80},{"from":2,"upTo":4,"price":250}]', countries: 'US,FR' };
     expect(methodPrice(world, 500, 0.09)).toMatchObject({ price: 60, byWeight: true });
     expect(methodPrice(world, 500, 0.3).price).toBe(80);

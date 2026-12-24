@@ -2,7 +2,7 @@
 // - a method is offered only for the countries in its list (codes like "IL"; empty = all countries)
 // - fixed price when the method has one; a method without a price is priced by the cart's weight
 //   (legacy "משקלים" tab: from–to kg → price; above the last tier the last tier's price applies)
-// - "חינם מעל" (free over) applies when set above 0
+// - "חינם מעל" (free over) applies when set above 0, and only ABOVE the sum: a cart of exactly ₪150 pays (owner 2026-12-24)
 export type Tier = { from: number; upTo: number; price: number };
 
 export const ISRAEL = 'IL';
@@ -27,5 +27,5 @@ export function methodPrice(m: { price: any; freeFrom: any; weights?: string | n
   const byWeight = !price && tiers.length > 0;
   if (byWeight) price = (tiers.find((t) => weightKg <= t.upTo + 1e-9) || tiers[tiers.length - 1]).price;
   const freeFrom = m.freeFrom != null && Number(m.freeFrom) > 0 ? Number(m.freeFrom) : null;
-  return { price: freeFrom != null && subtotal >= freeFrom ? 0 : price, base: price, byWeight, freeFrom };
+  return { price: freeFrom != null && Math.round(subtotal * 100) > Math.round(freeFrom * 100) ? 0 : price, base: price, byWeight, freeFrom };
 }

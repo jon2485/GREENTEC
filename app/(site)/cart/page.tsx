@@ -32,8 +32,8 @@ export default async function Cart({ searchParams }: { searchParams: Promise<Rec
     </div>
   </div>
 </article>`).join('');
-  const left = v.needsShipping && v.subtotal < FREE ? FREE - v.subtotal : 0;
-  const prog = v.needsShipping ? `<div class="cs-free">${left ? `<p>${ic.truck} עוד <b>${money(left)}</b> למשלוח חינם</p>` : `<p class="ok">${ic.truck} יש לך משלוח חינם!</p>`}<div class="cs-bar"><span style="width:${Math.min(100, Math.round((v.subtotal / FREE) * 100))}%"></span></div></div>` : '';
+  const left = Math.round((FREE - v.subtotal) * 100) / 100; // free only above ₪150 (lib/shipping.ts), so exactly 150 is not there yet
+  const prog = v.needsShipping ? `<div class="cs-free">${left > 0 ? `<p>${ic.truck} מוסיפים מעל <b>${money(left)}</b> והמשלוח חינם</p>` : left === 0 ? `<p>${ic.truck} משלוח חינם בהזמנה <b>מעל ${money(FREE)}</b></p>` : `<p class="ok">${ic.truck} יש לך משלוח חינם!</p>`}<div class="cs-bar"><span style="width:${Math.min(left < 0 ? 100 : 97, Math.round((v.subtotal / FREE) * 100))}%"></span></div></div>` : '';
   const checkout = `/checkout${sp.coupon ? '?coupon=' + encodeURIComponent(sp.coupon) : ''}`;
   const summary = `<aside class="cs" aria-label="סיכום הזמנה"><h2 class="cs-title">סיכום הזמנה</h2>${prog}
 <dl class="cs-rows"><div><dt>סכום ביניים (${v.count} פריטים)</dt><dd>${money(v.subtotal)}</dd></div>
