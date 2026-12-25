@@ -61,9 +61,17 @@ test.describe('עדכונים ללקוח על ההזמנה', () => {
     expect(shipTerms('דואר רשום - ישראל, 5 עד 10 ימי עסקים ', 'ישראל')).toMatchObject({ kind: 'mail', days: '5 עד 10' });
     expect(shipTerms('דואר אקספרס (שליחים) 3-6 ימי עסקים (לישובים הכלולים בשירות)', 'IL')).toMatchObject({ kind: 'express', days: '3 עד 6' });
     expect(shipTerms('דואר רשום - עולמי (לפי משקל הפריטים)', 'US')).toMatchObject({ kind: 'world', days: '' });
-    const base = { num: '1<2', firstName: 'א"ב', link: 'https://doar.israelpost.co.il/deliverytracking?itemcode=RR123456789IL', items: [{ name: 'דיסק & ספר', quantity: 2 }], orderUrl: 'https://x.test/o', address: 'יפו', houseNumber: '1', city: 'ירושלים', phone: '0501234567' };
+    const REG = 'דואר רשום - ישראל, 5 עד 10 ימי עסקים', EXP = 'דואר אקספרס (שליחים) 3-6 ימי עסקים';
+    // the parcel went another way than the order says: the shipment number decides, and the days of the other method are left out
+    expect(shipTerms(REG, 'ישראל', '07015240999IL')).toMatchObject({ kind: 'express', days: '', title: 'דואר אקספרס, עם שליח' });
+    expect(shipTerms(EXP, 'ישראל', 'RK123456789IL')).toMatchObject({ kind: 'mail', days: '', title: 'דואר רשום מהיר' });
+    expect(shipTerms(EXP, 'IL', '07015240999IL')).toMatchObject({ kind: 'express', days: '3 עד 6' });
+    expect(shipTerms(REG, 'IL', 'RR123456789IL')).toMatchObject({ kind: 'mail', days: '5 עד 10', title: 'דואר רשום' });
+    for (const [n, c, i] of [['דואר רשום - עולמי', 'US', 'RR123456789IL'], ['איסוף עצמי מהמחסן', 'IL', '07015240999IL']]) expect(shipTerms(n, c, i).kind).toBe(shipTerms(n, c).kind);
+    expect(shipTerms(REG, 'IL', 'https://trk.example.com/1')).toMatchObject({ kind: 'mail', days: '5 עד 10' });
+    const base = { num: '1<2', firstName: 'א"ב', link: 'https://doar.israelpost.co.il/deliverytracking?itemcode=07015240999IL', items: [{ name: 'דיסק & ספר', quantity: 2 }], orderUrl: 'https://x.test/o', address: 'יפו', houseNumber: '1', city: 'ירושלים', phone: '0501234567' };
     const ex = trackingMailHtml({ ...base, method: 'דואר אקספרס (שליחים) 3-6 ימי עסקים' });
-    for (const t of ['RR123456789IL', '3 עד 6 ימי עסקים', 'חשוב להיות זמינים בטלפון', '0501234567', 'יפו 1, ירושלים', 'דיסק &amp; ספר', '1&lt;2', 'href="https://doar.israelpost.co.il/deliverytracking?itemcode=RR123456789IL"']) expect(ex.html).toContain(t);
+    for (const t of ['07015240999IL', '3 עד 6 ימי עסקים', 'חשוב להיות זמינים בטלפון', '0501234567', 'יפו 1, ירושלים', 'דיסק &amp; ספר', '1&lt;2', 'href="https://doar.israelpost.co.il/deliverytracking?itemcode=07015240999IL"']) expect(ex.html).toContain(t);
     expect(ex.text).toContain('3 עד 6 ימי עסקים');
     const none = trackingMailHtml({ ...base, method: '' }); expect(none.html).not.toContain('איפה מקבלים'); expect(none.html).not.toContain('0501234567');
   });

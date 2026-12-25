@@ -11,15 +11,19 @@ const FONT = "-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
 const PHONE = '050-8-666-800', TEL = '0508666800';
 
 export type ShipKind = 'pickup' | 'express' | 'world' | 'mail';
-/** What the customer should expect from a shipping method. days = "5 עד 10" (words, so the range never reads backwards in Hebrew) from the name in the admin ("…, 5 עד 10 ימי עסקים"), '' when it has none. */
-export function shipTerms(name: string, country = 'IL'): { kind: ShipKind; days: string; title: string; where: string } {
+/** What the customer should expect from a shipping method. days = "5 עד 10" (words, so the range never reads backwards in Hebrew) from the name in the admin ("…, 5 עד 10 ימי עסקים"), '' when it has none.
+ *  item = the shipment number: a parcel is sometimes sent another way than the order says, and the customer must read how it really arrives (owner's receipts 2026-12-22).
+ *  Israel Post numbers: 01123456789IL (digits) = courier to the door, RR… = registered, RK… = fast registered (both collected). The days belong to the method that was ordered, so they are left out when the two differ. */
+export function shipTerms(name: string, country = 'IL', item = ''): { kind: ShipKind; days: string; title: string; where: string } {
   const n = String(name || ''); const t = n.match(/(\d+)\s*(?:-|–|עד)\s*(\d+)\s*ימי\s*עסקים/);
   const abroad = !!country && !/^(IL|ישראל|israel)$/i.test(country.trim());
-  const kind: ShipKind = /איסוף/.test(n) ? 'pickup' : /שליח|אקספרס|express/i.test(n) ? 'express' : abroad || /עולמי|חו["״']?ל|בינלאומי/.test(n) ? 'world' : 'mail';
-  const days = t ? `${t[1]} עד ${t[2]}` : '';
+  const ordered: ShipKind = /איסוף/.test(n) ? 'pickup' : /שליח|אקספרס|express/i.test(n) ? 'express' : abroad || /עולמי|חו["״']?ל|בינלאומי/.test(n) ? 'world' : 'mail';
+  const it = String(item || '').trim().toUpperCase(); const sent: ShipKind | '' = /^\d{11}IL$/.test(it) ? 'express' : /^R[A-Z]\d{9}IL$/.test(it) ? 'mail' : '';
+  const kind: ShipKind = sent && (ordered === 'express' || ordered === 'mail') ? sent : ordered;
+  const days = t && kind === ordered ? `${t[1]} עד ${t[2]}` : '';
   if (kind === 'express') return { kind, days, title: 'דואר אקספרס, עם שליח', where: 'שליח מביא את החבילה עד הבית' };
   if (kind === 'world') return { kind, days, title: 'דואר רשום לחו״ל', where: '' };
-  if (kind === 'mail') return { kind, days, title: 'דואר רשום', where: 'בדרך כלל בסניף דואר או בנקודת איסוף ליד הכתובת שלך' };
+  if (kind === 'mail') return { kind, days, title: /^RK/.test(it) ? 'דואר רשום מהיר' : 'דואר רשום', where: 'בדרך כלל בסניף דואר או בנקודת איסוף ליד הכתובת שלך' };
   return { kind, days, title: 'איסוף עצמי', where: '' };
 }
 
@@ -29,7 +33,7 @@ export type TrackingMail = { num: string; firstName?: string | null; link: strin
 const abs = (u: string) => (/^https?:\/\//i.test(u) ? u : SITE + (u.startsWith('/') ? '' : '/') + u);
 
 export function trackingMailHtml(o: TrackingMail): { html: string; text: string } {
-  const item = o.code || postItem(o.link); const s = shipTerms(o.method || '', o.country || 'IL');
+  const item = o.code || postItem(o.link); const s = shipTerms(o.method || '', o.country || 'IL', o.method ? item : '');
   const city = String(o.city || '').trim(); const street = streetLine(o); const addr = [street, city && !street.includes(city) ? city : ''].filter(Boolean).join(', ');
   const hi = o.firstName ? `שלום ${o.firstName},` : 'שלום,';
   const rows: [string, string][] = ([
