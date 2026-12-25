@@ -203,3 +203,53 @@ window.gtCheckoutGo = function (q, el) {
     history.replaceState(null, '', url);
   }).catch(function () { location.href = url; });
 };
+
+/* checkout and sign-up: "התכוונת ל־…@gmail.com?" when the address looks mistyped (owner 2026-12-25; about 200 accounts of the old site have such an address).
+   Only a suggestion: nothing changes by itself. A form sent with an open question stops once and shows it; sending again always goes through. */
+window.gtMailFix = function (raw) {
+  var m = String(raw || '').trim().match(/^([^@\s]+)@([^@\s]+)$/); if (!m) return '';
+  var d = m[2].toLowerCase().replace(/,/g, '.').replace(/\.{2,}/g, '.').replace(/^\.|\.$/g, '');
+  var OK = ['gmail.com', 'walla.com', 'walla.co.il', 'yahoo.com', 'hotmail.com', 'hotmail.co.il', 'outlook.com', 'outlook.co.il', 'icloud.com', 'live.com', 'mail.com', 'email.com', 'ymail.com', 'googlemail.com', 'gmx.com', 'aol.com', 'me.com', 'msn.com', 'okmail.co.il', 'jmail.co.il', 'jmail.com']; // the first 9 are also what a mistyped one is compared with
+  // letters added, missing, replaced or swapped between two words
+  function dist(a, b) {
+    var t = [], i, j; for (i = 0; i <= a.length; i++) t[i] = [i]; for (j = 0; j <= b.length; j++) t[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) {
+      t[i][j] = Math.min(t[i - 1][j] + 1, t[i][j - 1] + 1, t[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) t[i][j] = Math.min(t[i][j], t[i - 2][j - 2] + 1);
+    }
+    return t[a.length][b.length];
+  }
+  function fix() {
+    if (OK.indexOf(d) >= 0) return d;
+    var dot = d.indexOf('.'), name = dot < 0 ? d : d.slice(0, dot), end = dot < 0 ? '' : d.slice(dot + 1);
+    if (name === 'gmail' || d === 'gmailcom') return 'gmail.com'; // Gmail has no other ending
+    if (['mail', 'email', 'ymail'].indexOf(name) < 0 && dist(name, 'gmail') <= 1 && (!end || end === 'co.il' || dist(end, 'com') <= 1)) return 'gmail.com';
+    for (var i = 1; i < 9; i++) if (dist(d, OK[i]) <= (/^(hot|out).*\.com$/.test(OK[i]) ? 2 : 1)) return OK[i];
+    return d.replace(/\.(con|comm|vom|xom)$/, '.com').replace(/\.co\.(li|ol|i|l|ill|iil|il\w)$/, '.co.il');
+  }
+  var f = fix(); return f && f !== m[2].toLowerCase() ? m[1] + '@' + f : '';
+};
+(function () {
+  var box = document.querySelector('[data-gt-mailfix]'); if (!box) return;
+  var form = box.closest('form'), inp = form && form.querySelector('input[name="email"]'); if (!inp) return;
+  var kept = '', asked = '';
+  function hide() { box.hidden = true; box.textContent = ''; box.classList.remove('is-stop', 'is-done'); }
+  function show() {
+    var to = window.gtMailFix(inp.value); if (!to || inp.value.trim() === kept) { hide(); return false; }
+    if (!box.hidden && box.getAttribute('data-to') === to) return true;
+    hide(); box.setAttribute('data-to', to);
+    var q = document.createElement('p'), a = document.createElement('bdi'), acts = document.createElement('div'), yes = document.createElement('button'), no = document.createElement('button');
+    a.dir = 'ltr'; a.textContent = to; q.appendChild(document.createTextNode('התכוונת ל־')); q.appendChild(a); q.appendChild(document.createTextNode('?'));
+    acts.className = 'gt-mailfix-a'; yes.type = no.type = 'button'; yes.className = 'gt-mailfix-yes'; no.className = 'gt-mailfix-no'; yes.textContent = 'כן, לתקן'; no.textContent = 'לא, הכתובת שלי נכונה';
+    yes.addEventListener('click', function () { inp.value = to; hide(); box.classList.add('is-done'); box.textContent = 'הכתובת תוקנה'; box.hidden = false; });
+    no.addEventListener('click', function () { kept = inp.value.trim(); hide(); });
+    acts.appendChild(yes); acts.appendChild(no); box.appendChild(q); box.appendChild(acts); box.hidden = false; return true;
+  }
+  inp.addEventListener('change', show);
+  inp.addEventListener('input', function () { if (!box.hidden) hide(); });
+  form.addEventListener('submit', function (e) {
+    var v = inp.value.trim(); if (asked === v || !show()) return;
+    asked = v; e.preventDefault(); box.classList.add('is-stop'); box.scrollIntoView({ block: 'center' }); var y = box.querySelector('button'); if (y) y.focus({ preventScroll: true });
+  });
+  window.addEventListener('load', function () { setTimeout(function () { if (inp.value && document.activeElement !== inp) show(); }, 300); }); // filled in from the account
+})();

@@ -425,3 +425,10 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   the purchase; the tag "המלאי אזל" in the orders list stays until every product of the order is back.
 - Not shown for: downloads, unlimited products (`quantity` null), and products with sizes / colours – their stock is per combination (מלאי וריאציות).
   Note: a purchase does not take stock off a combination (only `Product.quantity` goes down).
+
+## 33. Mistyped e-mail addresses (2026-12-25, owner)
+
+- About 200 accounts of the old site have an address such as gamil.com / gmail.con, and never get our mails. `gtMailFix()` (gt-site.js) suggests the right one;
+  /checkout and /signup have an empty `[data-gt-mailfix]` holder under the field: "התכוונת ל־…?" with "כן, לתקן" / "לא, הכתובת שלי נכונה". Also for an address filled in
+  from the account. Nothing changes by itself; a form sent with an open question stops once, and the second time always goes through (never lose a sale).
+- A real domain that gets a wrong suggestion → add it to the `OK` list. Test: `tests/e2e/mail-fix.spec.ts`.
