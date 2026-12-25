@@ -542,6 +542,13 @@ a.btn.adm-call, a.btn.adm-call:hover, a.btn.adm-call i { color: #fff !important;
 .trk-to { margin: 12px 0 0; font-weight: 600; }
 .trk-err { color: #b3261e; font-weight: 700; margin-top: 8px; }
 .trk-err:empty { display: none; }
+.trk-free { margin-inline-start: auto; }
+.trf-lead { margin: -4px 0 4px; color: #5b6673; }
+.trk-dlg form .form-label { margin-top: 12px; }
+.trk-err a { text-decoration: underline; white-space: nowrap; }
+.trf-see { margin-top: 16px; }
+.trf-see iframe { display: block; width: 100%; height: 60vh; border: 1px solid #dde2e8; border-radius: 10px; background: #eff1e8; }
+.trf-last:not(:empty) { margin-top: 18px; padding-top: 14px; border-top: 1px solid #e4e8ec; font-size: 13px; line-height: 1.9; overflow-wrap: anywhere; }
 @media (max-width: 991.98px) {
   .ord-row:has(.trk-btn) { flex-wrap: wrap; }
   .ord-row:has(.trk-btn) .ord-main { flex-basis: calc(100% - 40px); }

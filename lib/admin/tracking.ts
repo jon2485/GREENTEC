@@ -84,3 +84,39 @@ export async function sendTracking(id: number, f: FormData) {
   const to = (o.email || o.user?.email || '').trim();
   return { status: 'success', message: mailed ? 'הקישור נשלח ללקוח במייל' : to ? 'הקישור נשמר ומופיע באזור האישי, אבל המייל לא נשלח' : 'הקישור נשמר. אין מייל בהזמנה, ולכן לא נשלח מייל', mailed, reload: true };
 }
+
+/** "שליחת מעקב בלי הזמנה" (owner 2026-12-25): the same mail to a customer who ordered by phone and has no order on the site.
+ *  act=preview returns the mail without sending. Two mistakes are caught once (the answer has confirm: true, force=1 sends anyway):
+ *  the customer does have an order that waits for a link, and a number that was already used. */
+export async function sendFreeTracking(f: FormData) {
+  const t = (k: string) => String(f.get(k) || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  const bad = (message: string, extra: object = {}) => ({ status: 'error', message, ...extra });
+  const name = t('name').replace(/\s+/g, ' ').slice(0, 80), email = t('email').toLowerCase(), items = t('items').split(/\r?\n/).map((x) => x.trim().slice(0, 160)).filter(Boolean).slice(0, 40);
+  const raw = t('trackingCode'); const link = trackingLink(raw);
+  if (!link) return bad(!raw ? 'צריך להזין מספר משלוח או קישור מעקב' : extractLink(raw) ? 'בקישור הזה אין מספר משלוח. אפשר להזין רק את המספר, והאתר יבנה את הקישור' : 'לא נמצא כאן קישור או מספר משלוח. מספר של דואר ישראל כולל 13 תווים ונגמר ב־IL. לחברה אחרת מדביקים קישור מלא', { field: 'trackingCode' });
+  const { freeTrackingMail } = await import('../orderMail');
+  const m = await freeTrackingMail({ name, link, items });
+  if (t('act') === 'preview') return { status: 'success', html: m.html, subject: m.subject };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad('כתובת המייל אינה תקינה', { field: 'email' });
+  if (t('force') !== '1') {
+    const same = { equals: email, mode: 'insensitive' as const }; const sel = { id: true, orderNumber: true, firstName: true, lastName: true };
+    const who = (o: { id: number; orderNumber: string | null; firstName: string | null; lastName: string | null }) => `${o.orderNumber || o.id}${`${o.firstName || ''} ${o.lastName || ''}`.trim() ? ' של ' + `${o.firstName || ''} ${o.lastName || ''}`.trim() : ''}`;
+    const n = postItem(link); const used = await db.order.findFirst({ where: { trackingCode: n ? { contains: n } : link, deleted: false }, select: sel });
+    if (used) return bad(`המספר הזה כבר רשום בהזמנה ${who(used)}.`, { confirm: true, href: A('orders', 'view', { id: used.id }) });
+    const before = await db.trackingMail.findFirst({ where: { link }, orderBy: { id: 'desc' } });
+    if (before) return bad(`המספר הזה כבר נשלח אל ${before.email} ב־${dt(before.createdAt)}.`, { confirm: true });
+    const ships = await db.shippingMethod.findMany({ select: { id: true, name: true } }); const statuses = await db.orderStatus.findMany({ select: { id: true, title: true } });
+    const { legacy: _any, ...waits } = toSendWhere(statuses, ships); // old-site orders too
+    const open = await db.order.findFirst({ where: { ...waits, createdAt: { gte: new Date(Date.now() - 60 * 864e5) }, AND: [...waits.AND, { OR: [{ email: same }, { user: { email: same } }] }] }, orderBy: { id: 'desc' }, select: sel });
+    if (open) return bad(`יש באתר הזמנה שמחכה למספר משלוח: ${who(open)}. כדאי לעדכן בה, כדי שהקישור יופיע גם באזור האישי.`, { confirm: true, href: A('orders', 'view', { id: open.id }) });
+  }
+  const { sendMail } = await import('../mail');
+  if (!(await sendMail(email, m.subject, m.html, m.text).catch(() => false))) return bad('המייל לא נשלח. בדקו את הכתובת ונסו שוב');
+  await db.trackingMail.create({ data: { name, email, link, items: items.join('\n') } });
+  return { status: 'success', message: 'הקישור נשלח ללקוח במייל', mailed: true };
+}
+/** the last ones sent, for the popup */
+export async function freeTrackingList() {
+  const rows = await db.trackingMail.findMany({ orderBy: { id: 'desc' }, take: 5 });
+  return { status: 'success', rows: rows.map((r) => ({ name: r.name, email: r.email, code: postItem(r.link) || r.link, link: r.link, at: dt(r.createdAt) })) };
+}

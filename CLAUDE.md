@@ -432,3 +432,11 @@ See **docs/MIGRATION.md** (owner request 2026-11-23): import everything from the
   /checkout and /signup have an empty `[data-gt-mailfix]` holder under the field: "התכוונת ל־…?" with "כן, לתקן" / "לא, הכתובת שלי נכונה". Also for an address filled in
   from the account. Nothing changes by itself; a form sent with an open question stops once, and the second time always goes through (never lose a sale).
 - A real domain that gets a wrong suggestion → add it to the `OK` list. Test: `tests/e2e/mail-fix.spec.ts`.
+
+## 34. Tracking mail without an order (2026-12-25, owner)
+
+- Orders list → "שליחת מעקב בלי הזמנה" (`[data-track-free]` in admin.js, `orders/free_tracking`, `sendFreeTracking` in `lib/admin/tracking.ts`): name, e-mail, shipment number
+  (or a full link) and, if wanted, the products → the same mail as §30 without an order number and without the link to the order page (`freeTrackingMail`). For phone orders.
+- "תצוגה מקדימה" shows the mail and sends nothing. The server stops once (then "לשלוח בכל זאת") when the number is already on an order, was already sent, or the
+  customer has a paid order that waits for a number (old-site orders too) – then it belongs there. Sent ones are kept in `TrackingMail`; the popup lists the last 5.
+- RK numbers (fast registered) never show the days of the ordered method. Test: `tests/e2e/free-tracking.spec.ts`.

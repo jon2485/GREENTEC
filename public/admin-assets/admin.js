@@ -480,6 +480,51 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { va
     });
     document.body.appendChild(box); ta.focus(); ta.select();
   }, true);
+
+  /* "שליחת מעקב בלי הזמנה": the same mail to a customer who ordered by phone (owner 2026-12-25) */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-track-free]'); if (!b) return;
+    e.preventDefault(); var old = document.getElementById('custModal'); if (old) old.remove();
+    var box = document.createElement('div'); box.id = 'custModal'; box.className = 'cust-modal';
+    box.innerHTML = '<div class="cust-dlg trk-dlg" role="dialog" aria-modal="true" aria-labelledby="trfT"><button type="button" class="cust-x" data-cust-close aria-label="סגירה">×</button><form novalidate><h5 class="cust-title" id="trfT">שליחת מעקב בלי הזמנה</h5><p class="trf-lead">ללקוחות שהזמינו בטלפון ואין להם הזמנה באתר. הם מקבלים את אותו מייל.</p>'
+      + '<label class="form-label" for="trfN">שם הלקוח</label><input class="form-control" id="trfN" name="name" autocomplete="off">'
+      + '<label class="form-label" for="trfM">מייל</label><input class="form-control" id="trfM" name="email" type="email" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com">'
+      + '<label class="form-label" for="trfC">מספר משלוח או קישור מעקב</label><input class="form-control" id="trfC" name="trackingCode" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RR123456789IL">'
+      + '<label class="form-label" for="trfI">מה בחבילה (לא חובה, כל מוצר בשורה)</label><textarea class="form-control" id="trfI" name="items" rows="2"></textarea>'
+      + '<div class="trk-err" role="alert"></div><div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary" data-ico="1">שליחה ללקוח</button><button type="button" class="btn btn-light" data-ico="1" data-trf-see>תצוגה מקדימה</button></div></form><div class="trf-see" hidden></div><div class="trf-last"></div></div>';
+    var form = q('form', box), er = q('.trk-err', box), go = q('button.btn-primary', box), force = false;
+    function reset() { er.textContent = ''; if (force) { force = false; go.textContent = 'שליחה ללקוח'; } }
+    function post(act) {
+      var fd = new FormData(form); fd.set('act', act); if (force) fd.set('force', '1');
+      return fetch('/admin/adminAjax/orders/free_tracking', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+    }
+    function fail(d) {
+      er.textContent = d.message || 'שגיאה'; if (d.href) { var a = document.createElement('a'); a.href = d.href; a.textContent = 'פתיחת ההזמנה'; er.appendChild(document.createTextNode(' ')); er.appendChild(a); }
+      if (d.confirm) { force = true; go.textContent = 'לשלוח בכל זאת'; }
+      if (d.field) { var x = form.elements[d.field]; if (x) x.focus(); }
+    }
+    function last() {
+      fetch('/admin/adminAjax/orders/free_tracking_list', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+        var l = q('.trf-last', box); l.textContent = ''; if (!d.rows || !d.rows.length) return;
+        var h = document.createElement('b'); h.textContent = 'נשלחו לאחרונה'; l.appendChild(h);
+        d.rows.forEach(function (r) {
+          var p = document.createElement('div'), m = document.createElement('bdi'), a = document.createElement('a'); m.textContent = r.email; a.href = r.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.dir = 'ltr'; a.textContent = r.code.length > 30 ? 'קישור' : r.code;
+          p.appendChild(document.createTextNode((r.name ? r.name + ' · ' : ''))); p.appendChild(m); p.appendChild(document.createTextNode(' · ')); p.appendChild(a); p.appendChild(document.createTextNode(' · ' + r.at)); l.appendChild(p);
+        });
+      }).catch(function () {});
+    }
+    form.addEventListener('input', reset);
+    q('[data-trf-see]', box).addEventListener('click', function () {
+      var s = q('.trf-see', box); reset();
+      post('preview').then(function (d) { if (d.status !== 'success') { s.hidden = true; fail(d); return; } s.textContent = ''; var i = document.createElement('iframe'); i.title = 'המייל שהלקוח מקבל'; i.setAttribute('sandbox', ''); i.srcdoc = d.html; s.appendChild(i); s.hidden = false; s.scrollIntoView({ block: 'nearest' }); }).catch(function () { er.textContent = 'שגיאת תקשורת'; });
+    });
+    form.addEventListener('submit', function (s) {
+      s.preventDefault(); s.stopPropagation(); if (go.disabled) return; go.disabled = true; er.textContent = '';
+      post('send').then(function (d) { if (d.status !== 'success') { fail(d); return; } box.remove(); window.__admToast(d.message, true); })
+        .catch(function () { er.textContent = 'שגיאת תקשורת. בדקו ב"נשלחו לאחרונה" אם המייל יצא לפני ניסיון נוסף'; last(); }).then(function () { go.disabled = false; });
+    });
+    document.body.appendChild(box); q('#trfN', box).focus(); last();
+  }, true);
 })();
 
 /* orders list: hover a row → the products in that order (owner 2026-12-20) */

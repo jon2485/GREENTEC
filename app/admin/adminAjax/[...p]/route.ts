@@ -94,6 +94,7 @@ async function handle(mod: string, action: string, id: number, f: FormData, url:
     // user card → הזמנות ספק: "לא להציג לספק" / "להציג שוב" on a whole order (only this supplier's lines in it)
     case 'orders/vendor_hide_order': { const uid = Number(f.get('user_id')); if (!id || !uid) return err('חסר מזהה'); const on = f.get('on') === '1'; const n = await (await import('@/lib/vendors')).hideVendorOrder(uid, id, on); if (!n) return err('לא נמצאו מוצרים של הספק בהזמנה הזאת'); return ok((on ? 'ההזמנה לא תוצג לספק' : 'ההזמנה תוצג שוב לספק') + (n > 1 ? ` (${n} מוצרים)` : ''), { lines: n }); }
     case 'orders/send_tracking': return (await import('@/lib/admin/tracking')).sendTracking(id, f) as Promise<R>;
+    case 'orders/free_tracking': return (await import('@/lib/admin/tracking')).sendFreeTracking(f) as Promise<R>;
     case 'orders/invoice': { const r = await (await import('@/lib/greenInvoice')).issueInvoice(id, { force: f.get('force') === '1' }); return r.ok ? ok(r.message, { reload: true }) : err(r.message); }
     case 'orders/add_memo': { const t = String(f.get('text') || '').trim(); if (!t) return err('הערה ריקה'); await db.orderMemo.create({ data: { orderId: id, text: t } }); const sent = f.get('notify') === '1' ? await (await import('@/lib/orderMail')).mailMemo(id, t) : false; return ok('ההערה נוספה' + (sent ? ' ונשלחה ללקוח במייל' : f.get('notify') === '1' ? ' (המייל לא נשלח)' : ''), { reload: true }); }
     case 'orders/delete': await db.order.update({ where: { id }, data: { deleted: true } }); return ok('ההזמנה הועברה להזמנות שנמחקו', { redirect: '/admin?am=orders&ac=deleted_list' });
@@ -209,6 +210,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ p: strin
   if (!user) return NextResponse.json(err('נדרשת התחברות'), { status: 401 });
   // "תשלום בטלפון" orders waiting for a call – asked every minute by every open admin screen
   if (k(mod, action) === 'orders/phone_alert') return NextResponse.json(ok('', await (await import('@/lib/admin/phoneOrders')).phoneAlert()));
+  if (k(mod, action) === 'orders/free_tracking_list') return NextResponse.json(await (await import('@/lib/admin/tracking')).freeTrackingList());
   // while typing: the same list screen with the typed filters (only the lists that ask for it), and the top bar search
   if (k(mod, action) === 'search/list') {
     const sp = Object.fromEntries(url.searchParams); const am = sp.am || '', ac = sp.ac || '';

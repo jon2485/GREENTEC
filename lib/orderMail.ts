@@ -102,6 +102,17 @@ export async function mailTracking(orderId: number) {
   } catch (e) { console.error('[mail] tracking', orderId, String(e).slice(0, 200)); return false; }
 }
 
+/** The same mail for a customer without an order on the site (admin: "שליחת מעקב בלי הזמנה"). How it arrives is read from the shipment number. */
+export async function freeTrackingMail(o: { name: string; link: string; items: string[] }) {
+  const { trackingMailHtml, shipTerms } = await import('./trackingMail'); const n = postItem(o.link); let method = '';
+  if (n) { // our own method of the same kind, for the number of days
+    const kind = shipTerms('דואר רשום', 'IL', n).kind;
+    const all = await db.shippingMethod.findMany({ where: { active: true }, orderBy: { sort: 'asc' }, select: { name: true } });
+    method = all.find((m) => shipTerms(m.name).kind === kind)?.name || 'דואר רשום';
+  }
+  return { subject: 'החבילה שלך מגרינטק נשלחה', ...trackingMailHtml({ firstName: o.name, link: o.link, method, country: 'IL', items: o.items.map((name) => ({ name, quantity: 1 })) }) };
+}
+
 export async function mailMemo(orderId: number, text: string) {
   try {
     const o = await load(orderId); if (!o) return false;

@@ -711,6 +711,17 @@ model UserActivity {
   @@index([at])
 }
 
+// "שליחת מעקב בלי הזמנה" (owner 2026-12-25): tracking mails to customers who ordered by phone and have no order on the site.
+model TrackingMail {
+  id        Int      @id @default(autoincrement())
+  name      String   @default("")
+  email     String
+  link      String
+  items     String   @default("") // one product per line
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+
 // Mail the provider could not take (outage, timeout): sent again by lib/mailQueue.ts until expiresAt.
 model MailQueue {
   id        Int      @id @default(autoincrement())

@@ -66,6 +66,7 @@ test.describe('עדכונים ללקוח על ההזמנה', () => {
     expect(shipTerms(REG, 'ישראל', '07015240999IL')).toMatchObject({ kind: 'express', days: '', title: 'דואר אקספרס, עם שליח' });
     expect(shipTerms(EXP, 'ישראל', 'RK123456789IL')).toMatchObject({ kind: 'mail', days: '', title: 'דואר רשום מהיר' });
     expect(shipTerms(EXP, 'IL', '07015240999IL')).toMatchObject({ kind: 'express', days: '3 עד 6' });
+    expect(shipTerms(REG, 'IL', 'RK123456789IL')).toMatchObject({ kind: 'mail', days: '', title: 'דואר רשום מהיר' }); // faster than the registered mail that was ordered
     expect(shipTerms(REG, 'IL', 'RR123456789IL')).toMatchObject({ kind: 'mail', days: '5 עד 10', title: 'דואר רשום' });
     for (const [n, c, i] of [['דואר רשום - עולמי', 'US', 'RR123456789IL'], ['איסוף עצמי מהמחסן', 'IL', '07015240999IL']]) expect(shipTerms(n, c, i).kind).toBe(shipTerms(n, c).kind);
     expect(shipTerms(REG, 'IL', 'https://trk.example.com/1')).toMatchObject({ kind: 'mail', days: '5 עד 10' });
